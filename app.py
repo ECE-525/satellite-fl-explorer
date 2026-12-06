@@ -24,10 +24,10 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.fl_simulator import CLASS_NAMES, make_preview_partition, run_demo_experiment
-from interface.learn import render_learn as render_learn_page, render_knowledge_check_page
+#from interface.learn import render_learn as render_learn_page, render_knowledge_check_page
+from interface.learn import render_knowledge_check_page
+from interface.fl_modules import render_learn_hub as render_learn_page
 from interface.measured_studies import render_measured_studies
-
-
 
 st.set_page_config(
     page_title="Satellite FL Explorer",
@@ -91,11 +91,15 @@ def _setting(name: str, default: str = "") -> str:
     return value.strip() or default
 
 
-# Local default: Ollama on your own computer.
-# Deployed: set OLLAMA_URL, OLLAMA_MODEL, and OLLAMA_API_KEY in Streamlit secrets.
+# AI provider configuration.
+# Local development can use Ollama. Streamlit Community Cloud should use a hosted
+# OpenAI-compatible endpoint such as Groq (configured with Streamlit secrets).
 OLLAMA_URL = _setting("OLLAMA_URL", "http://localhost:11434").rstrip("/")
 OLLAMA_MODEL = _setting("OLLAMA_MODEL", "llama3.2")
 OLLAMA_API_KEY = _setting("OLLAMA_API_KEY")
+GROQ_API_KEY = _setting("GROQ_API_KEY")
+GROQ_MODEL = _setting("GROQ_MODEL", "llama-3.3-70b-versatile")
+GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 
 def _ollama_headers() -> dict[str, str]:
@@ -129,7 +133,7 @@ st.session_state.setdefault("explore_mode", "Measured parameter studies")
 st.session_state.setdefault("tutor_messages", [
     {"role": "assistant", "content": (
         "Hi! I'm your Satellite FL tutor. Ask follow-up questions about federated learning, satellite "
-        "constraints, or your latest experiment. Answers come from a local Ollama model running on your computer."
+        "constraints, or your latest experiment. The tutor uses the configured AI service when available."
     )}
 ])
 for _key, _value in EXPLORE_DEFAULTS.items():
@@ -386,6 +390,7 @@ TUTOR_INSTRUCTIONS = (
     "for more depth."
 )
 
+
 def build_tutor_context(result: dict[str, Any] | None, page: str) -> dict[str, Any]:
     cfg = result.get("config", {}) if result else {}
     metrics = result.get("metrics", {}) if result else {}
@@ -435,59 +440,90 @@ def _context_message(question: str, result: dict[str, Any] | None, page: str) ->
     }
 
 
-@st.cache_data(ttl=10, show_spinner=False)
+@st.cache_data(ttl=15, show_spinner=False)
 def ollama_available() -> bool:
-    """Quick check whether the local Ollama server is reachable (re-checked every 10 s)."""
+    """Check whether the local Ollama server is reachable."""
     if requests is None:
         return False
     try:
-        return requests.get(f"{OLLAMA_URL}/api/tags", headers=_ollama_headers(), timeout=5).ok
-    except Exception:
+        return requests.get(f"{OLLAMA_URL}/api/tags", headers=_ollama_headers(), timeout=3).ok
+    except requests.RequestException:
         return False
 
 
-def ollama_answer(question: str, result: dict[str, Any] | None, page: str) -> str:
+def _chat_messages(question: str, result: dict[str, Any] | None, page: str) -> list[dict[str, str]]:
     messages = [{"role": "system", "content": TUTOR_INSTRUCTIONS}]
     messages += recent_turns(question)
     messages.append(_context_message(question, result, page))
-    try:
-        r = requests.post(
-    f"{OLLAMA_URL}/api/chat",
-    headers=_ollama_headers(),
-    json={"model": OLLAMA_MODEL, "messages": messages, "stream": False,
-          "options": {"num_predict": 600}},
-    timeout=180,
-)
-        if r.status_code != 200:
-            try:
-                detail = r.json().get("error", r.text)
-            except ValueError:
-                detail = r.text
-            return (f"Ollama returned an error: {detail}. If it says the model was not found, "
-                    f"run `ollama pull {OLLAMA_MODEL}` or change OLLAMA_MODEL near the top of app.py "
-                    "to a name shown by `ollama list`.")
-        answer = r.json().get("message", {}).get("content", "").strip()
-        return answer or "The local model returned an empty answer. Try rephrasing."
-    except requests.Timeout:
-        return ("The local model took too long to answer. The first question can be slow while the model "
-                "loads into memory; please try again.")
-    except Exception as exc:
-        return (f"The AI tutor is temporarily unavailable ({type(exc).__name__}). "
-        "Please try again in a moment.")
+    return messages
+
+
+def _groq_answer(question: str, result: dict[str, Any] | None, page: str) -> str:
+    """Call Groq's OpenAI-compatible chat-completions API."""
+    response = requests.post(
+        GROQ_API_URL,
+        headers={"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"},
+        json={"model": GROQ_MODEL, "messages": _chat_messages(question, result, page),
+              "temperature": 0.4, "max_tokens": 600},
+        timeout=90,
+    )
+    if response.status_code != 200:
+        try:
+            detail = response.json().get("error", {}).get("message", response.text)
+        except (ValueError, AttributeError):
+            detail = response.text
+        return f"The hosted AI service returned an error ({response.status_code}): {detail}"
+    answer = response.json().get("choices", [{}])[0].get("message", {}).get("content", "").strip()
+    return answer or "The AI service returned an empty answer. Please try rephrasing."
+
+
+def ollama_answer(question: str, result: dict[str, Any] | None, page: str) -> str:
+    """Call the local Ollama chat API."""
+    response = requests.post(
+        f"{OLLAMA_URL}/api/chat",
+        headers=_ollama_headers(),
+        json={"model": OLLAMA_MODEL, "messages": _chat_messages(question, result, page),
+              "stream": False, "options": {"num_predict": 600}},
+        timeout=180,
+    )
+    if response.status_code != 200:
+        try:
+            detail = response.json().get("error", response.text)
+        except ValueError:
+            detail = response.text
+        return (f"Ollama returned an error: {detail}. Check that the model is installed with "
+                f"`ollama pull {OLLAMA_MODEL}` and that Ollama is running.")
+    answer = response.json().get("message", {}).get("content", "").strip()
+    return answer or "The local model returned an empty answer. Try rephrasing."
 
 
 def tutor_mode_label() -> str:
+    if GROQ_API_KEY:
+        return f"Hosted AI ({GROQ_MODEL})"
     if ollama_available():
-        return f"Ollama ({OLLAMA_MODEL})"
-    return "Ollama offline (built-in keyword helper)"
+        return f"Local Ollama ({OLLAMA_MODEL})"
+    return "Built-in tutor (AI service not connected)"
 
 
 def tutor_answer(question: str, result: dict[str, Any] | None, page: str) -> str:
-    """Use the local Ollama model; fall back to the keyword helper only if Ollama is down."""
-    if ollama_available():
-        return ollama_answer(question, result, page)
-    return ("⚠️ Ollama is not running, so this answer comes from the small built-in helper. "
-            "Start Ollama with `ollama serve` for full answers.\n\n"
+    """Prefer hosted AI, then local Ollama, then the built-in educational helper."""
+    if requests is not None and GROQ_API_KEY:
+        try:
+            return _groq_answer(question, result, page)
+        except requests.Timeout:
+            return "The hosted AI service took too long to respond. Please try again."
+        except requests.RequestException as exc:
+            return f"Could not connect to the hosted AI service ({type(exc).__name__}). Check the API key and try again."
+    if requests is not None and ollama_available():
+        try:
+            return ollama_answer(question, result, page)
+        except requests.Timeout:
+            return "The local model took too long to answer. The first request can be slower while it loads; please try again."
+        except requests.RequestException as exc:
+            return f"Could not connect to local Ollama ({type(exc).__name__}). Check that Ollama is running."
+    return ("⚠️ No external AI service is connected, so this response uses the built-in topic helper. "
+            "For full conversational AI on Streamlit Cloud, add GROQ_API_KEY to the app's Secrets. "
+            "For local use, start Ollama with `ollama serve`.\n\n"
             + local_tutor_answer(question, result, page))
 
 
@@ -526,9 +562,9 @@ def tutor_sidebar(current_page: str) -> None:
         with st.expander("🤖 AI Tutor / Helper",
                          expanded=(current_page in ["Learn", "Explore & Results", "Knowledge Check"])):
             st.caption(f"Tutor mode: {tutor_mode_label()}")
-            if not ollama_available():
-                with st.expander("How to start the Ollama tutor"):
-                    st.write("Install Ollama from ollama.com, then run in a terminal:")
+            if not GROQ_API_KEY and not ollama_available():
+                with st.expander("Connect the full AI tutor"):
+                    st.write("For Streamlit Cloud, add a GROQ_API_KEY in App settings → Secrets. For local use, install Ollama and run:")
                     st.code(f"ollama pull {OLLAMA_MODEL}\nollama serve", language="bash")
             for msg in st.session_state.tutor_messages[-4:]:
                 if msg["role"] == "user":
@@ -776,6 +812,57 @@ def _render_tutor_compact(result: dict[str, Any] | None, page: str = "Explore & 
             st.markdown(f"**You:** {msg['content']}")
 
 
+def render_contact_window(num_clients: int = 4, key_prefix: str = "contact") -> None:
+    """Independent educational contact schedule; not an orbital prediction."""
+    with st.container(border=True):
+        st.subheader("Satellite Contact Window")
+        st.caption("Illustrative periodic communication model — independent of measured FedAvg participation and accuracy. No real orbital or radio-link data is used.")
+        controls, visual = st.columns([1, 2], gap="medium")
+        with controls:
+            sat = st.selectbox("Satellite", list(range(1, max(1, int(num_clients)) + 1)), format_func=lambda n: f"Satellite {n}", key=f"{key_prefix}_sat")
+            period = st.slider("Time between passes (min)", 60, 120, 90, 5, key=f"{key_prefix}_period")
+            duration = st.slider("Receive window per pass (min)", 2, 20, 10, key=f"{key_prefix}_duration")
+            minute = st.slider("Time within pass cycle (min)", 0, period - 1, 0, key=f"{key_prefix}_minute")
+            phase = ((sat - 1) * period / max(1, int(num_clients))) % period
+            offset = (minute - phase + period / 2) % period - period / 2
+            active = abs(offset) < duration / 2
+            st.metric("Receive availability", f"{100 * duration / period:.1f}%")
+            st.metric("Average windows per day", f"{1440 / period:.1f}")
+            st.metric("Time between windows", f"{period - duration} min")
+        with visual:
+            # Horizontal travel is schematic; cone intersects station exactly during the modeled window.
+            sx = 250 + 155 * offset / (period / 2)
+            half = 155 * duration / period
+            color = "#16865a" if active else "#52769c"
+            status = "RECEIVING AVAILABLE" if active else "OUTSIDE RECEIVE WINDOW"
+            st.markdown(f'''<svg viewBox="0 0 500 245" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Satellite communication cone and ground station">
+            <rect width="500" height="245" rx="12" fill="#eef6fc"/>
+            <path d="M0 205 Q250 165 500 205 L500 245 H0Z" fill="#d9eadb"/>
+            <path d="M65 55 H435" stroke="#9bb4ce" stroke-dasharray="5 5"/>
+            <polygon points="{sx},69 {sx-half},190 {sx+half},190" fill="{color}" fill-opacity=".22" stroke="{color}" stroke-width="2"/>
+            <g transform="translate({sx},55)"><rect x="-43" y="-10" width="28" height="20" rx="2" fill="#3976a9"/><rect x="15" y="-10" width="28" height="20" rx="2" fill="#3976a9"/><rect x="-14" y="-15" width="28" height="30" rx="5" fill="#183f61"/><path d="M-40 0 H-18 M18 0 H40" stroke="#b9ddfa"/><circle cy="16" r="4" fill="#f2b84b"/></g>
+            <text x="{sx}" y="29" text-anchor="middle" font-size="12" fill="#183f61">Satellite {sat}</text>
+            <g transform="translate(250,190)" stroke="#183f61" stroke-width="3" fill="none"><path d="M-12 -12 Q-12 4 7 2 L-12 -12 M-2 0 L0 12 M-10 12 H10 M0 -5 L8 -13"/></g>
+            <text x="250" y="223" text-anchor="middle" font-size="13" fill="#183f61">Ground station</text>
+            <text x="14" y="18" font-size="11" font-weight="bold" fill="{color}">{status}</text>
+            <text x="485" y="235" text-anchor="end" font-size="10" fill="#52769c">Not to scale</text></svg>''', unsafe_allow_html=True)
+            st.write("**Receive status:** " + ("Available — station inside the modeled cone." if active else "Unavailable — station outside the modeled cone."))
+            fig = go.Figure()
+            horizon = 3 * period
+            fig.add_trace(go.Bar(x=[horizon], y=["Contact"], base=[0], orientation="h", marker_color="#dce5ee", hoverinfo="skip", showlegend=False))
+            starts, widths = [], []
+            for cycle in range(-1, 5):
+                center = phase + cycle * period
+                lo, hi = max(0, center-duration/2), min(horizon, center+duration/2)
+                if hi > lo:
+                    starts.append(lo); widths.append(hi-lo)
+            fig.add_trace(go.Bar(x=widths, base=starts, y=["Contact"]*len(starts), orientation="h", marker_color="#16865a", name="Receive window", hovertemplate="Window shown in minutes<extra></extra>"))
+            fig.add_vline(x=minute, line_color="#183f61", line_width=2)
+            fig.update_layout(barmode="overlay", height=155, margin=dict(l=10,r=10,t=10,b=40), showlegend=False, xaxis=dict(title="Elapsed time (minutes)", range=[0,horizon]), yaxis=dict(showticklabels=False), bargap=.4)
+            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False}, key=f"{key_prefix}_timeline")
+            st.caption("Green = modeled receive opportunity; gray = unavailable. Vertical line = selected time. A real link also depends on orbit, elevation, antennas and link budget.")
+
+
 def render_explore() -> None:
     """Dashboard-style exploration page matching the brainstorming mockup."""
     st.markdown(
@@ -842,6 +929,8 @@ def render_explore() -> None:
         st.markdown("<div class='panel-title'>Satellite Ground Tracks & Contact Regions</div>", unsafe_allow_html=True)
         st.plotly_chart(map_figure(int(num_clients), participants, int(seed)), use_container_width=True, config={"displayModeBar": False}, key="explore_satellite_map")
         st.caption("Illustrative positions and contact regions; not real orbital propagation.")
+
+    render_contact_window(int(num_clients), "prototype_contact")
 
     # A run is performed only when the user presses the button.
     if run_clicked:
@@ -1063,20 +1152,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    # Measures the full server-side page execution on every Streamlit rerun.
-    # A rerun occurs when the user changes a widget or submits an action.
-    app_run_started = time.perf_counter()
     main()
-    app_processing_seconds = time.perf_counter() - app_run_started
-
-    with st.container(border=True):
-        st.markdown("**⏱️ Response-time measurement**")
-        st.metric(
-            "Server-side page update",
-            f"{app_processing_seconds:.3f} seconds",
-        )
-        st.caption(
-            "Measured from the start of main() until the page's Streamlit "
-            "elements and chart commands are created. This includes server-side "
-            "processing, but excludes browser rendering and network delay."
-        )

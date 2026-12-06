@@ -40,9 +40,23 @@ python -m venv .venv
 
 Or activate the environment and run `streamlit run app.py`.
 
-## Optional local AI tutor
+## AI tutor setup
 
-The app can use a local Ollama model through the configured Ollama endpoint. For local use, install Ollama and pull the model configured near the top of `app.py`. Do not commit `.streamlit/secrets.toml` or any API credentials. The Streamlit-hosted app cannot reach Ollama on a developer's personal `localhost`; a hosted model endpoint is required for public deployment.
+The tutor supports two full-AI connection options plus a built-in educational fallback:
+
+- **Streamlit Community Cloud (recommended):** add `GROQ_API_KEY = "your-key"` under the app's **Settings → Secrets**. The app uses Groq's hosted, OpenAI-compatible chat API and the model configured by `GROQ_MODEL` (default: `llama-3.3-70b-versatile`). Restart/reboot the app after adding secrets.
+- **Local development:** install Ollama, then run `ollama pull llama3.2` and `ollama serve`. The default local endpoint is `http://localhost:11434`; override it with `OLLAMA_URL` and `OLLAMA_MODEL` if needed.
+- If neither service is configured or reachable, the app uses a small built-in topic helper. It is not a generative AI model.
+
+Example Streamlit secrets for hosted deployment:
+
+```toml
+GROQ_API_KEY = "your-groq-api-key"
+# Optional:
+# GROQ_MODEL = "llama-3.3-70b-versatile"
+```
+
+Never commit API keys or `.streamlit/secrets.toml` to GitHub. A cloud-hosted Streamlit app cannot connect to Ollama running on your personal laptop via `localhost`; use the hosted endpoint option for deployment.
 
 ## Repository layout
 
