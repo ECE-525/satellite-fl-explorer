@@ -17,6 +17,7 @@ import streamlit as st
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PILOT_DIR = PROJECT_ROOT / "experiments" / "results" / "pilot"
+from interface.satellite_async_studies import ASYNC_STUDY_DEFS, render_async_study
 
 STUDIES: dict[str, dict[str, str]] = {
     "alpha": {
@@ -340,10 +341,12 @@ def render_measured_studies() -> dict[str, Any] | None:
 
     study_key = st.selectbox(
         "Parameter study",
-        options=list(STUDIES),
-        format_func=lambda key: STUDIES[key]["label"],
+        options=list(STUDIES) + list(ASYNC_STUDY_DEFS),
+        format_func=lambda key: STUDIES[key]["label"] if key in STUDIES else ASYNC_STUDY_DEFS[key]["title"],
         key="measured_study_key",
     )
+    if study_key in ASYNC_STUDY_DEFS:
+        return render_async_study(study_key)
     study_meta = STUDIES[study_key]
     study_rows = index[index["study"] == study_key].copy()
     if study_rows.empty:

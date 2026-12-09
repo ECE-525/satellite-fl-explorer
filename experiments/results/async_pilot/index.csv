@@ -1,0 +1,8 @@
+json_path,accepted_uploads,server_aggregations,hours,time_to_target_hours,stop_mode,accuracy,policy,train_images,seed
+01_contact_frequency/equal_5696e5f70174.json,252,252,400.0,394.5,time,0.597,constant,3000,42
+01_contact_frequency/slightly_uneven_7cc1ba6de98d.json,254,254,400.0,392.3333333333333,time,0.554,constant,3000,42
+01_contact_frequency/strongly_uneven_1e55f06d46ef.json,254,254,400.0,393.3333333333333,time,0.518,constant,3000,42
+02_staleness_policy/constant_mixing_1e55f06d46ef.json,254,254,400.0,393.3333333333333,time,0.518,constant,3000,42
+02_staleness_policy/exponential_decay_09db726346df.json,254,254,400.0,393.3333333333333,time,0.413,exponential,3000,42
+02_staleness_policy/inverse_staleness_9182cbe4f06d.json,254,254,400.0,393.3333333333333,time,0.392,polynomial,3000,42
+02_staleness_policy/reject_stale___3_235b0f6fa61f.json,252,252,400.0,398.0,time,0.509,reject,3000,42

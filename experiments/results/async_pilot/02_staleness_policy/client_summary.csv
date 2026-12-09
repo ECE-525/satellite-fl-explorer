@@ -1,0 +1,17 @@
+case,client_id,train_images,downloads,accepted_uploads,rejected_uploads,pending_at_stop
+constant mixing,0,635,89,89,0,0
+constant mixing,1,573,76,76,0,0
+constant mixing,2,881,51,51,0,0
+constant mixing,3,911,38,38,0,0
+inverse staleness,0,635,89,89,0,0
+inverse staleness,1,573,76,76,0,0
+inverse staleness,2,881,51,51,0,0
+inverse staleness,3,911,38,38,0,0
+exponential decay,0,635,89,89,0,0
+exponential decay,1,573,76,76,0,0
+exponential decay,2,881,51,51,0,0
+exponential decay,3,911,38,38,0,0
+reject stale > 3,0,635,89,89,0,0
+reject stale > 3,1,573,76,76,0,0
+reject stale > 3,2,881,51,51,0,0
+reject stale > 3,3,911,38,36,2,0

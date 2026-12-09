@@ -1,0 +1,13 @@
+case,client_id,train_images,downloads,accepted_uploads,rejected_uploads,pending_at_stop
+equal,0,635,64,63,0,1
+equal,1,573,64,63,0,1
+equal,2,881,64,63,0,1
+equal,3,911,64,63,0,1
+slightly uneven,0,635,76,76,0,0
+slightly uneven,1,573,70,70,0,0
+slightly uneven,2,881,57,57,0,0
+slightly uneven,3,911,51,51,0,0
+strongly uneven,0,635,89,89,0,0
+strongly uneven,1,573,76,76,0,0
+strongly uneven,2,881,51,51,0,0
+strongly uneven,3,911,38,38,0,0
