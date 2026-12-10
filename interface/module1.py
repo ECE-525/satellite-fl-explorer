@@ -239,6 +239,7 @@ body.dev .dv{display:block}
 <div><b>3 Return</b>Each satellite sends its updated model back.</div>
 <div><b>4 Aggregate</b>The server averages them into a new global model. Step 5: repeat 1 to 4 until it converges.</div>
 </div>
+<p class="cap" style="margin-top:10px"><b>Why averaging weights works at all.</b> Averaging the weights of two separately trained neural networks can give a model far worse than either, because their numbers need not line up. Starting every client from the same global model avoids that. Two MNIST models trained on different data from the same starting weights average into a model with a much lower loss than either of them, while two models trained from different random starting weights do not (McMahan et al., 2017). That is why step 1 sends every satellite the same global model in every round.</p>
 <h2 style="margin-top:16px">Sending and receiving happen in turns, not at once</h2>
 <p class="cap" style="margin:0 0 8px">In the standard version, federated averaging (FedAvg, which is also what the demo in section 5 runs), the server and the clients do not send and receive at the same time: a round runs in phases, and each phase waits for the one before it. A new phase can only start once all clients complete their computations, and FedAvg belongs to this <i>synchronous</i> class.</p>
 <div class="loop l4">
@@ -278,12 +279,13 @@ w      = the model's weights
 N      = number of clients (devices, satellites)
 F_k(w) = loss on client k's data (how wrong the model is)
 p_k    = how much client k counts (in the demo, n_k / n)</div>
+<p class="cap" style="margin-top:8px"><b>Why weight by data?</b> With p<sub>k</sub> = n<sub>k</sub>/n, f(w) is exactly the average loss over all n examples, which is what a server would minimize if it held the pooled data. Every example then counts once, whichever client stores it (McMahan et al., 2017). For example, three satellites holding 100, 50 and 200 images get shares of 100/350 ≈ 0.29, 50/350 ≈ 0.14 and 200/350 ≈ 0.57. Giving every client the same share, p<sub>k</sub> = 1/N, is also used. It counts every client once instead, so a small client has as much say as a large one. Either way the weight measures how much data a client has, not how good it is: a satellite with many mislabeled or cloud-covered images still gets a large vote.</p>
 <h2 style="margin-top:16px">What gets hard next</h2>
 <div class="loop l4">
 <div><b>Statistical heterogeneity</b>Clients’ data is not identically distributed (non-IID, as described at the top). See Module 3.</div>
 <div><b>Expensive communication</b>Slow links and limited contact. See section 8 and Modules 2, 4 and 5.</div>
 <div><b>Systems heterogeneity</b>Different hardware, connectivity and power. See Module 6.</div>
-<div><b>Privacy and security</b>Updates can still leak information, so extra protection may be needed. See section 7.</div>
+<div><b>Privacy and security</b>Updates can still leak information, and a faulty or malicious client can send a harmful one, so extra protection may be needed. See section 7.</div>
 </div>
 <h2 style="margin-top:16px">The catch: the clients’ data is rarely alike</h2>
 <p class="cap" style="margin:0 0 8px">Keeping raw data on the device is FL’s main privacy benefit, but the weights that come back are computed from that data and can still leak information (section 7). The second catch is statistical. In ordinary training the data is shuffled, so every batch (a small group of examples used for one training step) looks like a random sample of the whole: the data is <b>independent and identically distributed (IID)</b>. Federated clients are rarely like that. A hospital’s records reflect its region, a phone’s data reflects one person’s habits, and a satellite sees only the stretch of Earth under its orbit. Data that differs from client to client in this way is <b>non-IID</b>, and it is one of the main reasons federated training is harder than the usual kind. Here is what it does:</p>
@@ -596,6 +598,21 @@ def traffic(model_mb, clients, fraction, rounds, layers=1.0, returned=1.0):
     return {"out": out, "back": back, "per": per, "total": per * clients * fraction * rounds}
 
 
+# --- section 7, integrity: three ways to combine one weight ---
+def robust_rules(values, sizes, trim=1):
+    """Combine one weight reported by every satellite in three ways."""
+    v = torch.tensor(values, dtype=torch.float64)
+    n = torch.tensor(sizes, dtype=torch.float64)
+    fedavg = (n / n.sum()) @ v                  # weighted by n_k / n
+    median = torch.quantile(v, 0.5)             # with an even count: mean of the two middle values
+    kept = v.sort().values[trim:len(values) - trim]
+    trimmed = kept.mean()                       # drop `trim` values at each end
+    return fedavg.item(), median.item(), trimmed.item()
+def reported_w1(bad, value):
+    """w1 from each of six satellites after one round of section 5; the last `bad` send `value`."""
+    test, clients = make_data(6)
+    honest = [train(torch.tensor(W0), c, 5, 0.5)[0].item() for c in clients]
+    return honest[:6 - bad] + [value] * bad
 if __name__ == "__main__":
     pct = lambda a: f"{a * 100:.1f}%"
     h = simulate()                                            # section 5 defaults: K=4, m=4, E=5, lr=0.5
@@ -609,6 +626,7 @@ if __name__ == "__main__":
         h = simulate(E=E)
         print(f"Experiment E={E}: final {pct(h[15])}, rounds to 90%: {first_at(h, 0.9)}, change between rounds: {jump(h) * 100:.1f} points")
     print("Studio, median rule:", pct(simulate(rule=rule_median)[15]))
+    print("Section 7 integrity, one bad satellite sending 10:", [round(x, 3) for x in robust_rules(reported_w1(1, 10.0), SIZES)])
 </pre></details></div>
 </div>
 <section class="box sec" id="s5b" data-lv="2" style="margin-top:16px">
@@ -810,6 +828,47 @@ def simulate(K=4, m=4, E=5, lr=0.5, rounds=15, schedule=False, dp=None, noise_se
             w = new_w
         history.append(evaluate(w, test)[1])
     return history</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-dp-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-dp-state"></pre></details></div>
+<h2 style="margin-top:16px">Integrity: a satellite can also send a bad update</h2>
+<p class="cap" style="margin:0 0 8px">Privacy asks what an update reveals. Integrity asks whether an update can be trusted. The server sees only the weights, not how they were made, so it cannot tell a careful update from a wrong one. A wrong update can come from an attacker, or from a fault. The usual name for arbitrary misbehaviour, <b>Byzantine</b>, comes from faults in distributed systems, which can produce any output at all (Kairouz et al., 2021). A satellite whose memory is corrupted, for example by a radiation-induced bit flip, can send an update as arbitrary as a malicious one.</p>
+<div class="loop l3">
+<div><b>Data poisoning</b>The client trains honestly, but on mislabeled or doctored data, so its update teaches the wrong thing.</div>
+<div><b>Model poisoning</b>The client sends crafted weights directly. An untargeted attack tries to ruin accuracy. A targeted one, a <em>backdoor</em>, keeps the main task working but adds a hidden rule, such as giving images that carry a certain pattern the attacker’s label. An attacker selected in a single round can make the global model immediately reach 100% accuracy on its backdoor task, by scaling its update so that it replaces the average (model replacement; Bagdasaryan et al., 2020).</div>
+<div><b>Why the average is fragile</b>FedAvg is a weighted sum, so a client that can send any numbers can move the result anywhere. No rule that combines the updates as a weighted sum can survive even one such client (Blanchard et al., 2017).</div>
+</div>
+<p class="cap" style="margin-top:10px"><b>Robust aggregation</b> replaces the average with a rule that ignores extreme values. The <b>coordinate-wise median</b> takes the median of each weight across clients, and the <b>trimmed mean</b> drops the largest and smallest values of each weight and averages the rest (Yin et al., 2018). <b>Krum</b> keeps the single update that sits closest to its nearest neighbours (Blanchard et al., 2017). The figure below applies the first two to one weight.</p>
+<div class="two">
+<div>
+<div class="sl w"><label for="bz1">Bad satellites</label><input id="bz1" type="range" min="0" max="3" step="1" value="1"><output id="bz1o">1</output></div>
+<div class="sl w"><label for="bz2">Value they send</label><input id="bz2" type="range" min="-20" max="20" step="0.5" value="10"><output id="bz2o">10</output></div>
+<svg id="bzfig" viewBox="0 0 560 205" role="img" aria-label="Number line of the weight w1 each satellite sends, and where the average, the median and the trimmed mean land"></svg>
+<p class="cap est" style="margin:2px 0 8px;font-style:italic">Not exact: shown to illustrate a trend.</p>
+</div>
+<div>
+<div class="lc" id="lcbox-m1bz">
+<p><span class="lk">Try</span>Drag <b>Value they send</b> from 2 to 20 with one bad satellite and watch the three rules. Then raise <b>Bad satellites</b> to 2 and to 3.</p>
+<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="bzv"></span></p>
+<p><span class="lk">Takeaway</span>The average has no limit: one satellite can drag it as far as it likes. The median and the trimmed mean ignore extreme values, but only while the bad satellites are few enough. Dropping one value at each end fails with 2 bad satellites out of 6, and the median fails with 3, half of them.</p>
+</div>
+<p class="cap"><b>Reading the figure.</b> The dots are the weight w<sub>1</sub> that each of six satellites sends after one round of section 5’s demo (K = 6, E = 5, η = 0.5), coloured as in that demo. The bad satellites, taken from S6 downwards, send the value you choose instead; a value off the scale is drawn as an arrow at the edge. The shaded band is the range of the honest values. The median of six values is the mean of the middle two, and the trimmed mean drops one value at each end and averages the other four. Real rules work the same way on every weight of the model.</p>
+</div>
+</div>
+<p class="cap" style="margin-top:10px"><b>What robust rules cost.</b> Their guarantees hold only under assumptions about the learning problem that are often not met, and several of them have done little against crafted model poisoning in federated learning (Fang et al., 2020; Kairouz et al., 2021). They are not sums, so they do not combine easily with secure aggregation, which was designed to compute sums (Kairouz et al., 2021). They also assume that honest updates look alike, which non-IID data (Module 3) does not guarantee. The clip in the differential-privacy recipe above helps too, because it caps how far any one update can move the model.</p>
+<div class="dv"><b>Developer view</b> <span class="cap">Three ways to combine one weight, and the honest values they start from.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def robust_rules(values, sizes, trim=1):
+    """Combine one weight reported by every satellite in three ways."""
+    v = torch.tensor(values, dtype=torch.float64)
+    n = torch.tensor(sizes, dtype=torch.float64)
+    fedavg = (n / n.sum()) @ v                  # weighted by n_k / n
+    median = torch.quantile(v, 0.5)             # with an even count: mean of the two middle values
+    kept = v.sort().values[trim:len(values) - trim]
+    trimmed = kept.mean()                       # drop `trim` values at each end
+    return fedavg.item(), median.item(), trimmed.item()
+
+def reported_w1(bad, value):
+    """w1 from each of six satellites after one round of section 5 (K = 6, E = 5, lr = 0.5).
+    The last `bad` satellites send `value` instead."""
+    test, clients = make_data(6)
+    honest = [train(torch.tensor(W0), c, 5, 0.5)[0].item() for c in clients]
+    return honest[:6 - bad] + [value] * bad</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-bz-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-bz-state"></pre></details></div>
 </section>
 
 <section class="box sec" id="s8" data-lv="2">
@@ -848,10 +907,10 @@ def simulate(K=4, m=4, E=5, lr=0.5, rounds=15, schedule=False, dp=None, noise_se
 <p class="cap est" style="margin:2px 0 8px;font-style:italic">Not exact: shown to illustrate a trend.</p>
 <p class="cap"><b>A note on directions.</b> In FL, “upload” means client to server. For a satellite that is the satellite-to-ground downlink, the faster direction here (111 Mbps), while the model the server sends out travels on the slower ground-to-satellite uplink (about 15 Mbps, with 5.2 times the packet loss). On phones, upload is usually the slow side. In satellite FL, these figures suggest the broadcast of the model is the more constrained leg.</p>
 <div class="loop l2">
-<div><b>Sparsification</b>Send only the biggest changes. Keep the k largest-magnitude entries of the update (top-k) and treat the rest as zero, so you transmit just those values and their positions. It tends to save more late in training, when more entries are small. It is one way to shrink each round’s message, but tricks borrowed from data-center training, such as carrying the dropped error into later rounds, can go stale in FL because a client may not be picked again for a long time.</div>
+<div><b>Sparsification</b>Send only the biggest changes. Keep the k largest-magnitude entries of the update (top-k) and treat the rest as zero, so you transmit just those values and their positions. It tends to save more late in training, when more entries are small. It is one way to shrink each round’s message, but tricks borrowed from data-center training, such as carrying the dropped error into later rounds, can go stale in FL because a client may not be picked again for a long time. A constellation is the friendly case: the same satellites take part round after round (section 4), so a satellite can keep the part of its update it did not send and add it to its next one. This <em>error feedback</em> is what lets aggressive top-k work in data-center training (Stich et al., 2018), and top-k needs it because the cut is biased: entries just below it would otherwise never be sent (Karimireddy et al., 2019).</div>
 <div><b>Quantization</b>Use fewer bits per number. Weights are usually 32-bit floating-point numbers (floats), so storing each in 8 bits makes the update 4 times smaller, and in 4 bits, 8 times smaller (simple arithmetic). Substantial quantization (for example 4 bits) has been reported to work without losing accuracy on EMNIST (Extended MNIST, a data set of handwritten letters and digits). It does not combine freely with everything: standard secure aggregation and DP noise were not designed for quantized values, so combining them is still open research.</div>
 <div><b>Pre-trained models</b>Start from a model that already fits the task and train only part of it, so only the parts that change need to travel. A LoRA (low-rank adaptation) example: one 1024 × 1024 weight matrix has 1,048,576 values, but rank-8 adapters B (1024 × 8) and A (8 × 1024) have 16,384, which is 64× fewer to train and send. The catch: averaging A and B separately is not the same as averaging their product B·A, which adds “cross-term noise”. Methods such as FLoRA (federated LoRA, which stacks the clients’ adapters instead of averaging them) and FFA-LoRA (Federated Freeze A LoRA, which freezes A so that only B is trained and averaged) fix that.</div>
-<div><b>More local training</b>Run several epochs on each client before sending, so fewer rounds, and fewer transfers, are needed. The warning: with too many epochs, each client’s model drifts toward its own data and the average can get worse. Whether that happens depends on how different the clients’ data are, which Module 3 revisits with non-IID data. The epoch schedule in section 5 is a mild version: few epochs first, more later.</div>
+<div><b>More local training</b>Run several epochs on each client before sending, so fewer rounds, and fewer transfers, are needed. The warning: with too many epochs, each client’s model drifts toward its own data and the average can get worse. Whether that happens depends on how different the clients’ data are, which Module 3 revisits with non-IID data. The epoch schedule in section 5 is a mild version: few epochs first, more later. More local work can cut the number of rounds sharply. In <em>FedSGD</em>, the baseline, each client takes one gradient step on all its data per round (one epoch, no mini-batches). FedAvg adds two knobs: E passes over the local data and mini-batches of size B, so a client makes u = E·n<sub>k</sub>/B updates per round. Training a small convolutional network on MNIST to 99% accuracy takes 626 rounds with FedSGD and 18 with FedAvg at E = 20 and B = 10, about 35 times fewer. On a pathological non-IID split, where most clients hold only two digits, the same setting takes 173 rounds against FedSGD’s 483, only 2.8 times fewer (McMahan et al., 2017).</div>
 </div>
 <div class="dv"><b>Developer view</b> <span class="cap">The traffic formula behind the calculator.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def traffic(model_mb, clients, fraction, rounds, layers=1.0, returned=1.0):
     """Traffic for a federated run, in MB."""
@@ -1666,6 +1725,92 @@ function initNew() {
 function redrawNew() { labDraw(); stDraw(); }
 
 function drawAll(){draw();draw7();redrawNew()}
+
+/* ----- Section 7, integrity: one weight, three ways to combine it ----- */
+var BZH = null;
+function bzHonest() {
+  /* w1 from each of six satellites after one round of section 5 (K = 6, E = 5, lr = 0.5). */
+  if (BZH) return BZH;
+  var D = mkData(6, 7);
+  BZH = D.cl.map(function (c) { return train([1.2, -1.4, .3], c.d, 5, .5)[0]; });
+  return BZH;
+}
+function bzReported(bad, val) {
+  /* The last `bad` satellites send `val` instead of their honest w1. */
+  var h = bzHonest(), out = h.slice(0, 6 - bad);
+  for (var i = 0; i < bad; i++) out.push(val);
+  return out;
+}
+function bzRules(v, n, trim) {
+  /* Combine one weight reported by every satellite in three ways. */
+  var N = 0, avg = 0, i;
+  for (i = 0; i < n.length; i++) N += n[i];
+  for (i = 0; i < v.length; i++) avg += n[i] / N * v[i];            // FedAvg: weighted by n_k / n
+  var s = v.slice().sort(function (a, b) { return a - b; }), m = s.length >> 1;
+  var med = s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;           // even count: mean of the middle two
+  var kept = s.slice(trim, s.length - trim), tm = 0;
+  for (i = 0; i < kept.length; i++) tm += kept[i] / kept.length;   // drop `trim` values at each end
+  return { fedavg: avg, median: med, trimmed: tm };
+}
+function bzDraw() {
+  var bad = +$('bz1').value, val = +$('bz2').value;
+  $('bz1o').textContent = bad; $('bz2o').textContent = val;
+  var h = bzHonest(), v = bzReported(bad, val), r = bzRules(v, SZ, 1);
+  var lo = Math.min.apply(null, h.slice(0, 6 - bad)), hi = Math.max.apply(null, h.slice(0, 6 - bad));
+  var X0 = 125, X1 = 545, A = -1, B = 5;
+  function X(x) { return X0 + (x - A) / (B - A) * (X1 - X0); }
+  function T(x, y, s, o) { o = o || {}; return '<text x="' + x + '" y="' + y + '" style="font-size:' + (o.s || 12) + 'px;fill:var(' + (o.c || '--mute') + ')' + (o.b ? ';font-weight:700' : '') + '" text-anchor="' + (o.a || 'start') + '">' + s + '</text>'; }
+  function mark(x, y, col, txt) {
+    if (x < A || x > B) {                                           // off the scale: an arrow at the edge
+      var e = x > B ? X1 : X0, d = x > B ? 1 : -1;
+      return '<path d="M' + (e - 9 * d) + ' ' + (y - 6) + ' L' + e + ' ' + y + ' L' + (e - 9 * d) + ' ' + (y + 6) + ' Z" style="fill:var(' + col + ')"/>' +
+        T(e - 13 * d, y - 9, txt + ' ' + x.toFixed(2), { a: d > 0 ? 'end' : 'start', c: col, b: 1 });
+    }
+    var px = X(x);
+    return '<path d="M' + px + ' ' + (y - 7) + ' L' + (px + 7) + ' ' + y + ' L' + px + ' ' + (y + 7) + ' L' + (px - 7) + ' ' + y + ' Z" style="fill:var(' + col + ')"/>' +
+      T(px, y - 11, x.toFixed(2), { a: 'middle', c: col, b: 1 });
+  }
+  var g = '<rect x="' + X(lo) + '" y="22" width="' + Math.max(2, X(hi) - X(lo)) + '" height="156" style="fill:var(--acc);opacity:.13"/>';
+  g += T(8, 50, 'Sent by each', { s: 12 }) + T(8, 63, 'satellite', { s: 12 });
+  h.forEach(function (x, k) {
+    var y = 44 + (k % 3) * 8;
+    if (k < 6 - bad) g += '<circle cx="' + X(x) + '" cy="' + y + '" r="5" style="fill:var(' + COL[k] + ');stroke:var(--surf);stroke-width:1"/>';
+  });
+  if (bad > 0) {
+    if (val < A || val > B) {
+      var e = val > B ? X1 : X0, d = val > B ? 1 : -1;
+      g += '<path d="M' + (e - 9 * d) + ' 48 L' + e + ' 54 L' + (e - 9 * d) + ' 60 Z" style="fill:var(--ink)"/>' + T(e - 13 * d, 40, bad + ' bad: ' + val, { a: d > 0 ? 'end' : 'start', c: '--ink', b: 1 });
+    } else {
+      var bx = X(val);
+      g += '<path d="M' + (bx - 6) + ' 48 L' + (bx + 6) + ' 60 M' + (bx + 6) + ' 48 L' + (bx - 6) + ' 60" style="stroke:var(--ink);stroke-width:2.5"/>' + T(bx, 40, bad + ' bad', { a: 'middle', c: '--ink', b: 1 });
+    }
+  }
+  var rows = [['FedAvg (nₖ/n)', r.fedavg, '--c4', 98], ['Median', r.median, '--c2', 131], ['Trimmed mean', r.trimmed, '--c3', 164]];
+  rows.forEach(function (q) { g += T(8, q[3] + 4, q[0], { s: 12, c: '--ink' }) + '<line x1="' + X0 + '" x2="' + X1 + '" y1="' + q[3] + '" y2="' + q[3] + '" style="stroke:var(--line);stroke-dasharray:2 4"/>' + mark(q[1], q[3], q[2], ''); });
+  g += '<line x1="' + X0 + '" x2="' + X1 + '" y1="184" y2="184" style="stroke:var(--mute)"/>';
+  for (var t = A; t <= B; t++) g += '<line x1="' + X(t) + '" x2="' + X(t) + '" y1="184" y2="188" style="stroke:var(--mute)"/>' + T(X(t), 200, String(t), { a: 'middle', s: 11 });
+  $('bzfig').innerHTML = g;
+  function f2(x) { return x.toFixed(2); }
+  function inside(x) { return x >= lo - 1e-9 && x <= hi + 1e-9; }
+  var share = 0; for (var k = 6 - bad; k < 6; k++) share += SZ[k] / 220;
+  var s = 'The honest satellites send w₁ between ' + f2(lo) + ' and ' + f2(hi) + '. ';
+  if (bad === 0) s += 'Nobody misbehaves, so all three rules land inside that range: FedAvg at ' + f2(r.fedavg) + ', the median at ' + f2(r.median) + ' and the trimmed mean at ' + f2(r.trimmed) + '.';
+  else if (val >= lo && val <= hi) s += 'The bad value, ' + val + ', sits inside that range, so no rule can tell it apart from an honest one and all three land inside it. A robust rule only catches values that look unusual.';
+  else {
+    s += (bad === 1 ? 'One bad satellite holds ' : 'The ' + bad + ' bad satellites hold ') + Math.round(share * 100) + '% of the data, so FedAvg moves ' + Math.round(share * 100) + '% of the way toward ' + val + ' and lands at ' + f2(r.fedavg) + (inside(r.fedavg) ? ', still inside the range.' : ', outside the range.');
+    s += bad < 3 ? ' The median stays at ' + f2(r.median) + ', because the middle two of the six values are still honest.' : ' With 3 of 6 bad, one of the middle two values is a bad one, so the median moves halfway to it: ' + f2(r.median) + '.';
+    s += bad < 2 ? ' The trimmed mean drops the bad value and stays at ' + f2(r.trimmed) + '.' : ' The trimmed mean drops only one value at each end, so ' + (bad - 1) + ' bad value' + (bad > 2 ? 's stay' : ' stays') + ' in its average, which moves to ' + f2(r.trimmed) + '.';
+  }
+  $('bzv').innerHTML = s;
+  show('dv-bz-state', { badSatellites: bad, valueTheySend: val, honestW1: h.map(r3), reportedW1: v.map(r3), sizes: SZ,
+    honestRange: [r3(lo), r3(hi)], fedavg: r3(r.fedavg), median: r3(r.median), trimmedMean: r3(r.trimmed) });
+}
+if ($('bzfig')) {
+  show('dv-bz-code', srcOf(bzHonest, bzReported, bzRules));
+  ['bz1', 'bz2'].forEach(function (i) { $(i).addEventListener('input', bzDraw); });
+  bzDraw();
+}
+
 init();initNew();drawAll();calc();
 if(window.matchMedia)matchMedia('(prefers-color-scheme:dark)').addEventListener&&matchMedia('(prefers-color-scheme:dark)').addEventListener('change',drawAll);
 })();
@@ -1683,6 +1828,7 @@ window.LCK={el:el,J:J,LC:LC,pc:pc,h1:h1};
 })();
 
 (function(){var K=window.LCK,LC=K.LC,J=K.J,el=K.el,pc=K.pc,h1=K.h1;
+
 
 function mb(x){if(x<1e3&&x.toFixed(x<10?1:0)==='1000')x=1e3;return x>=1e6?(x/1e6).toFixed(2)+' TB':x>=1e3?(x/1e3).toFixed(x>=1e5?0:1)+' GB':(x<10?x.toFixed(1):x.toFixed(0))+' MB'}
 function sec(x){return x<90?x.toFixed(1)+' s':(x/60).toFixed(1)+' min'}

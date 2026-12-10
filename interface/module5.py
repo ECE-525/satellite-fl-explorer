@@ -283,11 +283,45 @@ def stale_by_group(res):
 <div class="loop l3">
 <div><b>Synchronous FedAvg (wait for all)</b>As in Module 4: the server sends one version to every satellite, waits until every update is back, then takes their n<sub>k</sub>/n average. Every update starts from the current version, so staleness is always 0. The price is the waiting: a round lasts as long as the slowest satellite needs.</div>
 <div><b>FedAsync (mix in each update)</b>From Xie, Koyejo and Gupta. Each arriving model w is mixed into the global model: W ← (1 − α<sub>t</sub>)·W + α<sub>t</sub>·w. The mixing weight is α<sub>t</sub> = α·s(staleness), with α between 0 and 1 and a staleness function s that can shrink it for old updates: <em>constant</em> s = 1; <em>polynomial</em> s = (staleness + 1)<sup>−a</sup>; <em>hinge</em> s = 1 up to b versions, then 1 / (a·(staleness − b) + 1).</div>
-<div><b>FedSat (replace that satellite’s share)</b>From Razmi et al., designed for satellites. The server keeps the latest model from every satellite, and the global model is their average weighted by data share n<sub>k</sub>/n. An arriving model replaces only that satellite’s previous one: W ← W + (n<sub>k</sub>/n)·(w<sub>new</sub> − w<sub>previous</sub>). A satellite that reports rarely keeps its full share; its share is just older.</div>
+<div><b>FedSat (replace that satellite’s share)</b>From Razmi et al., designed for satellites. The server keeps the latest model from every satellite, and the global model is their average weighted by data share n<sub>k</sub>/n. A model arriving from satellite k replaces only that satellite’s previous one: W ← W + (n<sub>k</sub>/n)·(w<sub>k,new</sub> − w<sub>k,previous</sub>). A satellite that reports rarely keeps its full share; its share is just older.</div>
 </div>
 <div class="rf"><svg id="rf1" viewBox="0 0 240 150" role="img" aria-label="Synchronous FedAvg waits for every satellite"></svg><svg id="rf2" viewBox="0 0 240 150" role="img" aria-label="FedAsync mixes each arriving model into the global model"></svg><svg id="rf3" viewBox="0 0 240 150" role="img" aria-label="FedSat replaces one satellite's share"></svg></div>
 <div class="lg" id="rfl"></div>
 <p class="cap">In the boxes, each square is one of the 12 satellites, colored by the class it holds when the data is tied to the orbit (as in Module 4): six often-seen satellites hold A or B, three sometimes-seen hold C, and the three rarely seen hold D. FedAsync’s paper also has each satellite solve a regularized local problem that stays near the model it received, like FedProx in Module 3; this demo uses plain local training for all three rules so that only the server’s rule differs.</p>
+<p><b>Why class D is the one to watch.</b> A, B, C and D are the four classes of Module 3’s toy: four clusters of points that stand in for four kinds of image. With the data tied to the orbit, only the three rarely seen satellites, S10 to S12, hold class D, so no other satellite can teach the global model what a D looks like. That makes accuracy on class D this module’s test of whether a server rule really keeps the rarely seen satellites in the model. It ends near 7% with FedAsync and near 87% with FedSat (section 5), which is about the best any model can do on this toy, because the clusters overlap. Class D also explains the 80% mark used throughout the module. The test set has 250 points of each class, so a model that never recognizes D scores at most 75% overall, even if it is perfect on A, B and C. A run can settle at 80% only after it has learned class D.</p>
+<h3 class="sub">FedAsync and FedSat in more depth</h3>
+<p>Both rules are asynchronous: there are no rounds, and the server changes the global model W the moment a satellite hands in a model. They differ in two things: what the server keeps between arrivals, and how much one arrival is allowed to change W. To compare them, follow the same four arrivals under each rule: rarely seen satellite S10 hands in its model, then the often-seen satellites S1, S2 and S3 report one after another. All 12 satellites hold 50 images, so each one’s data share n<sub>k</sub>/n is 1/12.</p>
+<p><b>FedAsync: one model, mixed at every arrival.</b> The server keeps only the global model W. When a satellite’s model w arrives, the server moves W part of the way toward it: W ← (1 − α<sub>t</sub>)·W + α<sub>t</sub>·w. With this page’s default α = 0.5 and no staleness discount, the new W is half the old W and half the arriving model.</p>
+<ul>
+<li>S10 arrives: W becomes half the old W and half S10’s model, so S10’s model makes up 50% of W.</li>
+<li>S1 arrives: everything already in W is halved, S10’s part included. S10 now makes up 25%, S1 50%.</li>
+<li>S2 arrives: S10 12.5%, S1 25%, S2 50%.</li>
+<li>S3 arrives: S10 6.25%, and it halves again with every later arrival.</li>
+</ul>
+<p>In general, a model that arrived j updates ago makes up α(1 − α)<sup>j</sup> of W, so W is mostly the last few arrivals: at α = 0.5 the last two make up 75% of it. That keeps W current, and the server never stores more than one model. The cost is that a satellite’s influence depends on how often it reports, not on how much data it holds. With a staleness discount, α<sub>t</sub> is smaller for an older update, so that update enters W with less than half the weight.</p>
+<p><b>FedSat: one slot per satellite, averaged.</b> The server keeps a slot for each of the 12 satellites, holding that satellite’s latest model, and W is always their average weighted by data share: W = Σ<sub>k</sub> (n<sub>k</sub>/n)·w<sub>k</sub>. When satellite k hands in a model, only slot k is replaced, and W moves by (n<sub>k</sub>/n)·(w<sub>k,new</sub> − w<sub>k,previous</sub>). Both models in that difference are satellite k’s own: w<sub>k,new</sub> is the model it has just handed in, and w<sub>k,previous</sub> is the one it handed in at its last pass, which slot k held until now. The other 11 slots do not enter the update at all. The formula is only a shortcut: averaging all 12 slots again after the swap gives the same W.</p>
+<p>In the same pass, right after handing in, satellite k takes a copy of the new W and trains on that, not on its own previous model. That copy already contains every other satellite’s latest work, as well as the model satellite k has just handed in. This is how knowledge travels between satellites: a satellite never sees another satellite’s model, only the average, but every time it takes W it starts from everyone’s latest work. (With scheduling, described in the next box, a satellite instead takes W at the start of a pass and hands in its model before the pass ends.) The same four arrivals:</p>
+<ul>
+<li>S10 arrives: slot 10 now holds S10’s new model, which makes up 1/12 ≈ 8.3% of W. S10 then takes a copy of this W, which holds the latest models of all 12 satellites, its own included, and trains on it until its next pass.</li>
+<li>S1, S2 and S3 arrive: each replaces only its own slot and takes the new W, which already includes S10’s class D work. Slot 10 is untouched, so S10 still makes up 8.3%.</li>
+</ul>
+<p>S10 keeps that 8.3% until its next pass, when its newer model replaces the old one. Reporting more often refreshes a satellite’s slot; it never enlarges it. So W is always the same n<sub>k</sub>/n average that synchronous FedAvg takes, except that FedSat does not wait for every model to be fresh. This is what the FedSat box above means: a satellite that reports rarely keeps its full share (8.3% here), but its share is just older. The server needs room for one model per satellite, which is easy on the ground.</p>
+<p><b>Following one update.</b> The table and chart continue the example: how much of S10’s model is in W as more updates from other satellites arrive. FedAsync starts S10 at a much larger weight than FedSat, falls below FedSat’s 8.3% after the third arrival, and keeps halving.</p>
+<div class="two">
+<div class="scroll"><table class="wrap">
+<tr><th>Updates since S10 reported</th><th>S10’s weight in FedAsync</th><th>S10’s weight in FedSat</th></tr>
+<tr><td>0</td><td>50%</td><td>1/12 ≈ 8.3%</td></tr>
+<tr><td>1</td><td>25%</td><td>8.3%</td></tr>
+<tr><td>2</td><td>12.5%</td><td>8.3%</td></tr>
+<tr><td>3</td><td>6.25%</td><td>8.3%</td></tr>
+<tr><td>5</td><td>1.6%</td><td>8.3%</td></tr>
+<tr><td>10</td><td>0.05%</td><td>8.3%</td></tr>
+</table></div>
+<div><svg id="fsw" viewBox="0 0 360 200" role="img" aria-label="Weight of S10’s model in the global model against the number of later updates: FedAsync halves at each update, FedSat stays at one twelfth"></svg><div class="lg" id="fswl"></div></div>
+</div>
+<p>In this module about 3.7 updates arrive every hour, and about 100 come in between two reports from the same rarely seen satellite. Under FedAsync, S10’s model is down to under 0.1% of W after 10 of them, less than 3 hours, and gone long before S10 reports again. That is why class D, which only the rarely seen satellites hold, ends near 7% with FedAsync but near 87% with FedSat (section 5).</p>
+<p><b>The price FedSat pays: older shares.</b> S10 trained the model in its slot from the global model it downloaded at its previous pass, about a day before it handed the model in; section 5 measures the rarely seen satellites’ updates at about 95 versions stale. That model then stays in W unchanged until S10’s next pass, so W mixes current models with one that started from an out-of-date version. In this toy that costs fewer hours than you might expect. FedSat takes about 40 hours to settle at 80% mainly because, without scheduling, a satellite’s first pass is only a pickup: it takes the model but has nothing to hand in yet. Class D therefore first reaches W at the rarely seen satellites’ second pass, a day or more into the run. With scheduling (the next box), FedSat settles after about 11 hours, because class D arrives at their first pass and every update is fresh. Making every update fresh while class D still waited for the second pass would save only about 3 hours.</p>
+<p class="cap">In short: FedAsync keeps the model current but lets the satellites that report most often outvote the rest. FedSat lets every satellite count by its data, but a rarely seen satellite’s vote can be a day or more old.</p>
 <div class="dv"><b>Developer view</b> <span class="cap">The two asynchronous server rules and the staleness discount.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def discount(s, f="const", a=0.5, b=4):
     """FedAsync's staleness discount: constant, polynomial (s + 1)^-a, or hinge (1 up to b, then 1 / (a(s - b) + 1))."""
     if f == "poly":
@@ -309,9 +343,29 @@ def fed_sat(u, o):
 
 <section class="box sec" id="s2b" data-lv="1">
 <h2>Scheduling: choosing when to take the model</h2>
-<p class="cap" style="margin:0 0 8px">Without scheduling, a satellite takes the newest model at one pass, trains while out of contact, and hands in at its next pass, so its update is about one revisit gap old by the time it arrives. But satellite orbits are predictable, so a satellite can know in advance how long its next pass will be. <b>Predictive scheduling</b> (Razmi et al., 2022) uses that. At each pass the satellite checks whether a whole local training run would fit inside its <em>next</em> pass. If it would, it does not take the model now. It stays idle while out of contact, takes the newest model at the start of the next pass, trains while in view, and hands in before that pass ends. Its update is then only minutes old.</p>
+<p>Without scheduling, a satellite takes the newest model at one pass, trains while out of contact, and hands in at its next pass, so its update is about one revisit gap old by the time it arrives. The satellite cannot avoid that wait. It can only choose what it carries through it:</p>
+<ul>
+<li><b>Without scheduling</b> it carries a finished model that keeps going out of date while the other satellites move the server on.</li>
+<li><b>With scheduling</b> it carries nothing. After handing in, it does not take the model. It sits idle, takes the newest model at the start of its next pass, trains while still in view, and hands in before that pass ends. Its update is then only minutes old.</li>
+</ul>
+<p>The satellite can plan this because orbits are predictable: it knows in advance when its next pass starts and how long it lasts. <b>Predictive scheduling</b> (Razmi et al., 2022) uses that. At each pass the satellite checks whether a whole local training run would fit inside its <em>next</em> pass. If it would, it waits as above. If it would not, it takes the model now and trains between passes, as without scheduling. Either way it trains once and hands in once per pass, so waiting costs no updates; it changes only which version each update starts from.</p>
 <svg id="schedfig" viewBox="0 0 560 176" role="img" aria-label="Two timelines: without scheduling the update waits a full revisit gap; with scheduling it is trained and handed in within one pass"></svg>
-<p class="cap">The trick works only when training fits inside a pass. In the paper’s simulation (10 satellites in 10 orbits, a ground station in Bremen, a ResNet-18 trained on the CIFAR image dataset), scheduling made FedSat reach the same accuracy about three times faster when training took 30 seconds, still helped at 15 minutes, and made no difference at 30 minutes, when the satellites had to train between passes anyway. In this module a pass lasts 5 minutes, as in Module 2, and training takes 2 minutes unless you change it.</p>
+<h3 class="sub">Why the paper saw a big gain, a smaller one and none</h3>
+<p>The trick works only when training fits inside a pass. The paper’s simulation had 10 satellites in 10 orbits, five at 500 km and five at 2000 km, a ground station in Bremen with a 10° minimum elevation, and a ResNet-18 trained on the CIFAR image dataset. The five low satellites held five of the labels and the five high ones held the other five.</p>
+<ul>
+<li><b>30 seconds of training:</b> FedSat took 48 hours to reach about 62% test accuracy. With scheduling it got there in 16 hours, three times faster.</li>
+<li><b>15 minutes:</b> scheduling still noticeably improved accuracy.</li>
+<li><b>30 minutes:</b> FedSat performed the same with and without scheduling, because the satellites had to train between passes anyway.</li>
+</ul>
+<p>The length of a pass explains the pattern. With a 10° minimum elevation, even a pass straight over the ground station lasts at most about 7 minutes at 500 km and about 22 minutes at 2000 km, and most passes are shorter. So 30 seconds fits in almost every pass. 15 minutes fits only in the longer passes of the 2000 km satellites and never in a 500 km pass, so only some updates get fresher. 30 minutes fits in no pass, so the rule always falls back to training between passes.</p>
+<p class="cap">In this module every pass lasts 5 minutes, as in Module 2, and training takes 2 minutes unless you change it. Read the 2 minutes as a small on-board run like the first case below: the module’s 12-number model would really train in a fraction of a second.</p>
+<h3 class="sub">Does training ever fit inside a pass?</h3>
+<p>Passes are short: a satellite in low Earth orbit passes over a ground station 4 to 6 times a day, for up to 7 minutes each time (Chabra et al., 2026). A full deep network trained for several local epochs on a satellite’s processor can easily take longer than that, and then scheduling has nothing to offer, as in the paper’s 30-minute case. Training fits in two situations.</p>
+<ul>
+<li><b>Only a small part of the model is trained on board.</b> One of the first demonstrations of training in orbit (Růžička et al., 2023) trained a one-layer cloud classifier with 129 trainable numbers on top of a frozen encoder that had been trained on the ground, using 1,305 image tiles. One epoch took 0.091 seconds on average, so thousands of epochs would fit in a 7-minute pass. In federated terms, the large encoder stays fixed and the satellites federate only the small part they train. Training is fast because only a small part is trained, not because the hardware is powerful.</li>
+<li><b>The window is not a single ground pass.</b> Links between satellites give hundreds to thousands of chances to communicate each day, against 4 to 6 ground-station passes (Chabra et al., 2026). With them, the training can be sized to the time until the next global update rather than to one pass (Razmi et al., 2024; see section 6). Higher orbits also give longer passes, up to about 22 minutes at 2000 km.</li>
+</ul>
+<p>When training does not fit, the satellite trains between passes, its update is about one revisit gap old again, and scheduling changes nothing. Section 6 describes what can be done instead.</p>
 </section>
 
 <section class="box sec nw" id="bact" data-lv="1">
@@ -324,7 +378,7 @@ def fed_sat(u, o):
 <textarea id="bown" placeholder="Type your explanation here"></textarea>
 <div class="ctl"><button type="button" id="bshow">Compare with a model answer</button></div>
 <div id="bmodel" hidden>
-<p style="font-size:14px;margin:10px 0 4px"><b>A model answer.</b> Without scheduling, the satellite takes the model at one pass and can hand in its update only at its next pass, about one revisit gap later (about 24 hours here). During that wait the other satellites keep reporting, and every update they hand in moves the server to a new version, about 90 of them in this demo. So the staleness comes from the wait between passes, not from the training time. Scheduling removes most of it by having the satellite take the model at the start of the same pass in which it hands in.</p>
+<p style="font-size:14px;margin:10px 0 4px"><b>A model answer.</b> Without scheduling, the satellite takes the model at one pass and can hand in its update only at its next pass, about one revisit gap later (about 24 hours here). During that wait the other satellites keep reporting, and every update they hand in moves the server to a new version, about 95 of them in this demo. So the staleness comes from the wait between passes, not from the training time. Scheduling removes most of it by having the satellite take the model at the start of the same pass in which it hands in.</p>
 <p class="cap" style="margin:0">Check your version against it:</p>
 <div class="inl" style="flex-direction:column;align-items:flex-start">
 <label><input type="checkbox"> I said the update can only be handed in at a later pass, about one revisit gap later.</label>
@@ -415,12 +469,23 @@ def stale_by_group(res):
 </div>
 <div class="scroll" style="margin-top:10px"><table class="wrap" id="tb5"></table></div>
 <div class="lc" id="lcbox-m5run">
-<p><span class="lk">Try</span>Compare the three curves and the class bars. Lower <b>FedAsync mixing α</b> to 0.1, try the <b>polynomial</b> and <b>hinge</b> discounts, then turn off <b>Data depends on the orbit group</b>.</p>
+<p><span class="lk">Try</span>Switch between <b>All 14 days</b> and <b>First 3 days</b>, and compare the three curves and the class bars. Lower <b>FedAsync mixing α</b> to 0.1, try the <b>polynomial</b> and <b>hinge</b> discounts, then turn off <b>Data depends on the orbit group</b>.</p>
 <p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="v5"></span></p>
 <p><span class="lk">Takeaway</span>Asynchronous updates are fast but not automatically fair. FedAsync lets the satellites that report most often dominate the model, and discounting stale updates makes that worse when the rarely seen satellites hold unique data. FedSat keeps one share per satellite, so every satellite counts in proportion to its data.</p>
 </div>
 
 <p class="cap"><b>Reading the results.</b> The curves are drawn against hours, because the clock is what contact windows change. FedAsync’s curve is a thin line that jumps at every update; <em>Last 2 days</em> gives its time-weighted mean with the lowest and highest values. <em>Stays ≥ 80% after</em> is the hour at which accuracy reaches 80% and never drops below it again. The best any rule can do on this toy is about 87%.</p>
+<h3 class="sub">All 14 days or the first 3 days</h3>
+<p>The two buttons above the chart answer different questions. <b>All 14 days</b> shows where each rule ends up: the <em>Last 2 days</em> column is the accuracy it settles at. <b>First 3 days</b> shows how fast it gets there, and that is where staleness and scheduling make most of their difference. With the defaults, FedSat and synchronous FedAvg both end near 87%, but after the first day FedSat is already near 68% while synchronous FedAvg is still at its starting 25%, because its first round has not ended.</p>
+<p>Why the early days matter most: what makes a stale update wrong is not how many versions old it is but how far the global model has moved since the satellite took its copy. Early on, every update changes W a lot, so a model built on a copy 95 versions old, the typical age of a rarely seen update, started from a quite different model. Later each update barely changes W, so 95 versions back is almost the same model. With the defaults (FedSat, median of contact patterns 1 to 5):</p>
+<div class="scroll"><table class="wrap">
+<tr><th>Part of the run</th><th>How much W changes over 95 versions, relative to its size</th></tr>
+<tr><td>Hours 24–48</td><td>about 51%</td></tr>
+<tr><td>Hours 48–96</td><td>about 30%</td></tr>
+<tr><td>Days 4–7</td><td>about 6.5%</td></tr>
+<tr><td>Week 2</td><td>about 1.8%</td></tr>
+</table></div>
+<p>So the same staleness is a large error on day 2 and almost none in week 2. Both of scheduling’s effects, class D arriving at the first pass and fresher updates, fall in the first days, so scheduling changes when FedSat settles at 80%, not where it ends. The scheduling paper reports its gain the same way, as the time to reach an accuracy. Two cautions. With noisy SGD updates and a fixed learning rate, staleness can also leave a higher final error: asynchronous SGD can converge quickly but to a higher error floor than synchronous SGD (Dutta et al., 2018), which this toy does not show. And FedAsync’s gap does not close with time, because its problem is how often each satellite reports, not how old its updates are.</p>
 <p class="cap est" style="margin:6px 0 8px;font-style:italic">Not exact: simulated on the lesson’s simple model, shown to illustrate a trend.</p>
 <div class="dv"><b>Developer view</b> <span class="cap">The asynchronous and synchronous runs, and the measures in the table.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def run_async(rule="fedsat", alpha=0.5, sf="const", sa=0.5, sb=4, sched=False, tau=2 / 60, L=5 / 60,
               tied=True, grare=24, cs=21, H=14 * 24):
@@ -898,11 +963,23 @@ def experiment(key):
 <div class="loop l2">
 <div><b>Do not punish staleness nobody can avoid</b>In FedSat’s paper, no update can be fresher than about one orbital period, so the hinge used for FedAsync keeps s = 1 up to slightly more than the longest orbital period and only then shrinks the weight. Removing it made FedAsync converge worse (Razmi et al., 2022). In the studio, raise b to try this.</div>
 <div><b>Weight by how often a satellite reports</b>FedSat’s paper also tried FedSat+, which divides each share by the number of passes a satellite gets, to favor rarely seen satellites. It converged fastest at first but reached a strictly worse final accuracy than FedSat and FedAvg with non-IID data. Here it also over-corrects: about 72%, with class B down to about 44%. Try it as an example rule in the studio.</div>
+<div style="grid-column:1/-1"><b>Cap the staleness</b>Some asynchronous servers refuse any update older than a set number of versions, or make a client wait until it is close enough (bounded staleness, a semi-asynchronous design). In a constellation the stalest updates always come from the rarely seen satellites, about 95 versions old here (section 5), so a cap below that is a deadline in disguise: it drops exactly the satellites that hold class D, the failure Module 4 showed. The polynomial and hinge discounts of section 2 are the gentler version of the same idea: they shrink old updates instead of dropping them.</div>
 <div><b>Buffer a few updates</b>FedBuff (Nguyen et al., 2022) collects K updates before it changes the model, a middle ground between asynchronous and synchronous. Because the server again works on a sum of several updates, it can be combined with secure aggregation, which a fully asynchronous server finds hard (Kairouz et al., 2021). There is a buffered example rule in the studio.</div>
 <div><b>Keep local training near the global model</b>FedAsync’s satellites solve a regularized local problem that adds a penalty for moving far from the model they received. That limits how far a stale or unusual update can pull, the same idea as FedProx in Module 3.</div>
 <div><b>Let satellites relay to each other</b>With links between satellites in the same orbit, the updates of a whole orbit can be routed through whichever satellite is in contact, which makes synchronous FL possible without long delays (Matthiesen et al., 2024). That is Module 7.</div>
 <div><b>Plan for energy as well</b>Matthiesen et al. list scheduling that also takes energy consumption into account as future work. Satellites also differ in how fast they can train, which changes who is stale and who holds up a round. That is Module 6.</div>
 </div>
+<h3 class="sub">When training does not fit inside a pass</h3>
+<p>Then no timing can make the update fresh. A satellite can take the model only during a pass, so a model it cannot finish inside the pass where it hands in must start from a model it took at an earlier pass, at least one revisit gap before. Starting the training later does not help, because the model on board does not get any newer. Three things still help.</p>
+<p><b>Make the training fit.</b> Do less local training per update, or train a smaller model or only part of one, so that a run fits inside a pass. Each update then carries less progress, so this is a trade-off, not a free gain. Razmi et al. (2024) take this route: each orbit trains as many local epochs as fit in the time left before the next global update. This demo cannot show the trade-off, because its training time only moves the clock: every update does the same 20 local steps.</p>
+<p><b>Shorten the wait.</b> If the update is going to be one revisit gap old, make the gap smaller, with more ground stations (Module 4) or links between satellites (Module 7). In Razmi et al. (2024), the satellites in an orbit form a ring. The global model is relayed around it, and the updates are collected at a “sink” satellite that can see the ground station and sends the orbit’s result, so a satellite no longer needs its own pass to take the model or hand in. In simulation this reached a higher test accuracy over time than runs with a fixed number of local epochs. In this demo, FedSat with 10 minutes of training, which never fits inside a 5-minute pass, gives these medians over contact patterns 1 to 5 as the rarely seen gap shrinks (you can check them in the studio):</p>
+<div class="scroll"><table class="wrap">
+<tr><th>Rarely seen gap</th><th>FedSat settles at 80% after</th><th>Rarely seen staleness</th></tr>
+<tr><td>24 h</td><td>about 40 h</td><td>about 95 versions</td></tr>
+<tr><td>12 h</td><td>about 22 h</td><td>about 48 versions</td></tr>
+<tr><td>6 h</td><td>about 10 h</td><td>about 25 versions</td></tr>
+</table></div>
+<p><b>Use a server rule that tolerates old updates.</b> This is what FedSat is built for. A stale model still keeps its full n<sub>k</sub>/n share, so it slows learning down but is not washed out: in every row of the table FedSat still ends near 87%, with class D near 87%. Under FedAsync, the same stale updates are why class D ends near 7%.</p>
 </section>
 
 <section class="box sec" id="s7" data-lv="3">
@@ -1038,7 +1115,7 @@ def buffered(u, o):
 <div><b>3.</b> <span class="bl">Understand</span>What does FedSat do when an update arrives?</div>
 <button type="button" data-m="Not quite. That is FedAsync.">Mixes it in with weight α</button>
 <button type="button" data-m="Not quite. That is synchronous FedAvg.">Waits until every satellite has reported</button>
-<button type="button" data-m="Right. W ← W + (n_k/n)(w_new − w_previous), so each satellite keeps one share however often it reports.">Replaces that satellite’s previous model in an n_k/n average of every satellite’s latest model</button>
+<button type="button" data-m="Right. W ← W + (n_k/n)(w_k,new − w_k,previous), so each satellite keeps one share however often it reports.">Replaces that satellite’s previous model in an n_k/n average of every satellite’s latest model</button>
 <p class="fb" role="status" style="min-height:44px;margin:10px 0 0;font-size:14px"></p>
 </div>
 <div class="q2" style="margin-top:14px">
@@ -1097,6 +1174,10 @@ def buffered(u, o):
 <li>B. Matthiesen, N. Razmi, I. Leyva-Mayorga, A. Dekorsy and P. Popovski, “Federated Learning in Satellite Constellations,” <i>IEEE Network</i>, vol. 38, no. 2, 2024. <a href="https://arxiv.org/abs/2206.00307">arXiv:2206.00307</a>. Asynchronous FL, FedAsync and FedSat, staleness and predictive scheduling for satellites.</li>
 <li>N. Razmi, B. Matthiesen, A. Dekorsy and P. Popovski, “Ground-Assisted Federated Learning in LEO Satellite Constellations,” <i>IEEE Wireless Communications Letters</i>, vol. 11, no. 4, pp. 717–721, 2022. <a href="https://arxiv.org/abs/2109.01348">arXiv:2109.01348</a>. FedSat, FedSat+ and the hinge staleness function used for FedAsync.</li>
 <li>N. Razmi et al., “Scheduling for Ground-Assisted Federated Learning in LEO Satellite Constellations,” <i>Proc. EUSIPCO</i>, 2022, pp. 1102–1106. <a href="https://arxiv.org/abs/2206.01952">arXiv:2206.01952</a>. Predictive scheduling and its results with 30 seconds, 15 minutes and 30 minutes of training.</li>
+<li>N. Razmi, B. Matthiesen, A. Dekorsy and P. Popovski, “Scheduling for On-Board Federated Learning with Satellite Clusters,” 2024. <a href="https://arxiv.org/abs/2402.09105">arXiv:2402.09105</a>. Training as many local epochs as fit before the next global update, with the satellites of an orbit linked in a ring.</li>
+<li>V. Růžička, G. Mateo-García, C. Bridges, C. Brunskill, C. Purcell, N. Longépé and A. Markham, “Fast model inference and training on-board of Satellites,” <i>Proc. IGARSS</i>, 2023. <a href="https://arxiv.org/abs/2307.08700">arXiv:2307.08700</a>. A 129-parameter classifier trained in orbit on top of a frozen encoder, at 0.091 seconds per epoch.</li>
+<li>O. Chabra, C. Li, K. Hsieh, S. Segarra, B. Arzani, P. Olsen and R. Chandra, “OrbitalBrain: A Distributed Framework for Training ML Models in Space,” <i>Proc. NINeS 2026</i>, OASIcs vol. 139, paper 5. <a href="https://doi.org/10.4230/OASIcs.NINeS.2026.5">doi:10.4230/OASIcs.NINeS.2026.5</a>. How often and how long ground-station passes last, and how many more chances to communicate links between satellites give.</li>
+<li>S. Dutta, G. Joshi, S. Ghosh, P. Dube and P. Nagpurkar, “Slow and Stale Gradients Can Win the Race: Error-Runtime Trade-offs in Distributed SGD,” <i>Proc. AISTATS</i>, PMLR 84, 2018. <a href="https://arxiv.org/abs/1803.01113">arXiv:1803.01113</a>. Asynchronous SGD converges quickly but to a higher error floor than synchronous SGD.</li>
 <li>C. Xie, O. Koyejo and I. Gupta, “Asynchronous Federated Optimization,” <i>OPT 2020 workshop</i>. <a href="https://arxiv.org/abs/1903.03934">arXiv:1903.03934</a>. FedAsync’s mixing rule and its constant, polynomial and hinge staleness functions.</li>
 <li>J. Nguyen et al., “Federated Learning with Buffered Asynchronous Aggregation,” <i>AISTATS</i>, PMLR 151, pp. 3581–3607, 2022. <a href="https://proceedings.mlr.press/v151/nguyen22b.html">PMLR</a>. FedBuff.</li>
 <li>P. Kairouz, H. B. McMahan et al., “Advances and Open Problems in Federated Learning,” 2021. <a href="https://arxiv.org/abs/1912.04977">arXiv:1912.04977</a>. Asynchronous updates and why they are hard to combine with secure aggregation.</li>
@@ -1787,7 +1868,25 @@ function m5Table() {
   });
   $('tb5').innerHTML = tableHTML(['Server rule', 'Last 2 days: mean (low–high)', 'Stays ≥ 80% after', 'Class D', 'Updates used', 'Rarely seen staleness'], rows);
 }
+function m5At(r, t) { var a = r.pts[0][1]; for (var i = 0; i < r.pts.length && r.pts[i][0] <= t; i++) a = r.pts[i][1]; return a; }
+function m5Early() {
+  var rules = ['sync', 'fedasync', 'fedsat'], a24 = {}, a72 = {}, t = {}, f = {};
+  rules.forEach(function (r) { a24[r] = m5At(M5RES[r], 24); a72[r] = m5At(M5RES[r], 72); t[r] = hoursToStay(M5RES[r], .8); f[r] = lateWindow(M5RES[r], 336, 48); });
+  var s = 'In the first 3 days: at 24 h synchronous FedAvg was at ' + pc(a24.sync, 0) + ', FedAsync at ' + pc(a24.fedasync, 0) + ' and FedSat at ' + pc(a24.fedsat, 0) +
+    '; at 72 h they were at ' + pc(a72.sync, 0) + ', ' + pc(a72.fedasync, 0) + ' and ' + pc(a72.fedsat, 0) + '.';
+  var r1 = M5RES.sync.pts.length > 1 ? M5RES.sync.pts[1][0] : null;
+  if (r1 !== null && r1 > 24) s += ' Synchronous FedAvg had not finished a round by 24 h: its first round ended after ' + m5Hours(r1) + ', because it waits for every satellite.';
+  var nm = function (r, i) { return i ? M5RN[r].replace('Synchronous', 'synchronous') : M5RN[r]; };
+  var done = rules.filter(function (r) { return t[r] !== null; }).sort(function (a, b) { return t[a] - t[b]; }), groups = [];
+  done.forEach(function (r) { var g = groups[groups.length - 1]; if (g && t[r] - t[g[0]] < 1) g.push(r); else groups.push([r]); });
+  groups.forEach(function (g) { var h = t[g[0]]; s += ' ' + g.map(nm).join(' and ') + (h <= 72 ? ' settled at 80% after ' + m5Hours(h) + ', inside this window.' : ' settled at 80% only after ' + m5Hours(h) + ', after this window.'); });
+  var never = rules.filter(function (r) { return t[r] === null; });
+  if (never.length) s += ' ' + never.map(nm).join(' and ') + ' never settled at 80%.';
+  if (Math.abs(f.sync.mean - f.fedsat.mean) < .015) s += ' Over the last two days FedSat and synchronous FedAvg end within about a point of each other, so the first days show how fast a rule gets there and the last days where it ends up.';
+  $('v5').textContent = s;
+}
 function m5Sentence() {
+  if (S5.view === '72') { m5Early(); return; }
   var f = {}, t = {};
   ['sync', 'fedasync', 'fedsat'].forEach(function (rule) { f[rule] = lateWindow(M5RES[rule], 336, 48); t[rule] = hoursToStay(M5RES[rule], .8); });
   var s = 'Over the last two days synchronous FedAvg averaged ' + pc(f.sync.mean) + ', FedAsync ' + pc(f.fedasync.mean) + ' (swinging between ' + pc(f.fedasync.lo, 0) + ' and ' + pc(f.fedasync.hi, 0) + ') and FedSat ' + pc(f.fedsat.mean) + '. ';
@@ -1799,6 +1898,7 @@ function m5Sentence() {
   if (never.length) s += ' ' + never.map(function (r, i) { return i ? M5RN[r].replace('Synchronous', 'synchronous') : M5RN[r]; }).join(' and ') + ' never settled at 80%.';
   if (S5.tied && f.fedasync.mean < f.fedsat.mean - .05) s += ' With the switch on, FedAsync keeps being pulled toward the often-seen satellites, which hold A and B; look at its class D bar.';
   if (!S5.tied) s += ' With the switch off, every update teaches the same kind of data, so the asynchronous rules no longer lose accuracy by listening mostly to the often-seen satellites.';
+  s += ' Press First 3 days to see how fast each rule got there.';
   $('v5').textContent = s;
 }
 function m5Cur() { $('cur5').textContent = 'Contact settings from section 3: rarely seen gap ' + S5.grare + ' h, training ' + S5.tau + ' min, pass ' + S5.L + ' min, scheduling ' + (S5.sched ? 'on' : 'off') + ', contact pattern ' + (S5.cs - 20) + '. Change them above.'; }
@@ -1828,7 +1928,7 @@ function m5Controls() {
   $('tied5').onchange = function () { S5.tied = this.checked; m5Compute(); m5Curves(); m5ClassBars(); m5Table(); m5Sentence(); m5Dev4(); };
   $('sf5').onchange = function () { S5.sf = this.value; m5Compute(); m5Curves(); m5ClassBars(); m5Table(); m5Sentence(); m5Dev4(); };
   $('ncp5').onclick = function () { S5.cs++; m5Full(); };
-  [['vAll', 'all'], ['v72', '72']].forEach(function (b) { $(b[0]).onclick = function () { S5.view = b[1]; $('vAll').className = b[1] === 'all' ? 'p' : ''; $('v72').className = b[1] === '72' ? 'p' : ''; m5Curves(); }; });
+  [['vAll', 'all'], ['v72', '72']].forEach(function (b) { $(b[0]).onclick = function () { S5.view = b[1]; $('vAll').className = b[1] === 'all' ? 'p' : ''; $('v72').className = b[1] === '72' ? 'p' : ''; m5Curves(); m5Sentence(); }; });
 }
 
 /* ----- Beginner: remember and understand ----- */
@@ -1913,7 +2013,7 @@ var M5EXP = {
 function m5Intermediate() {
   numPair({ id: 'q1', ans: 0.125, tol: 0.002, right: 'α·s = 0.5 × (15 + 1)^−0.5 = 0.5 × 1/4 = 0.125. So the arriving model gets 12.5% of the new global model.',
             hint: 'Polynomial discount: s = (staleness + 1)^−a. Here (16)^−0.5 = 1/4; multiply by α.' },
-          { id: 'q2', ans: 0.93, tol: 0.002, right: 'W + (n_k / n)(w_new − w_previous) = 0.90 + (1/12)(0.66 − 0.30) = 0.90 + 0.03 = 0.93.',
+          { id: 'q2', ans: 0.93, tol: 0.002, right: 'W + (n_k / n)(w_k,new − w_k,previous) = 0.90 + (1/12)(0.66 − 0.30) = 0.90 + 0.03 = 0.93.',
             hint: 'Only this satellite’s share changes: add (1/12) times the difference between its new and previous value.' }, 2, 'calc');
   initPredict({ exps: M5EXP });
   quizSel('bill', [
@@ -2040,6 +2140,18 @@ window.LCK={el:el,J:J,LC:LC,pc:pc,h1:h1};
 })();
 
 (function(){var K=window.LCK,LC=K.LC,J=K.J,el=K.el,pc=K.pc,h1=K.h1;
+
+function m5ShareChart() {
+  var a = [], f = [], j;
+  for (j = 0; j <= 12; j++) { a.push([j, 0.5 * Math.pow(0.5, j)]); f.push([j, 1 / 12]); }
+  var ser = [{ name: 'FedAsync (α = 0.5)', col: '--c0', step: true, xend: 12, pts: a },
+             { name: 'FedSat', col: '--c1', step: true, xend: 12, pts: f }];
+  lineChart('fsw', ser, { x0: 0, x1: 12, y0: 0, y1: .5, yt: [0, .1, .2, .3, .4, .5], yfmt: function (y) { return Math.round(y * 100) + '%'; },
+                          xt: [0, 2, 4, 6, 8, 10, 12], xlab: 'updates from other satellites since S10 reported' });
+  legend('fswl', ser);
+}
+m5ShareChart();
+if (window.matchMedia && matchMedia('(prefers-color-scheme:dark)').addEventListener) matchMedia('(prefers-color-scheme:dark)').addEventListener('change', m5ShareChart);
 
 })();
 </script>
