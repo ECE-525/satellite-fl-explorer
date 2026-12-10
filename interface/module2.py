@@ -249,6 +249,7 @@ body.dev .dv{display:block}
 <tr><td>Bursts</td><td>Loss jumps to 3–15% every 3–5 s; one episode can lose over 100 packets in a row</td><td>From measurement studies.</td></tr>
 <tr><td>Heavy tail</td><td>About 12% of samples above 5% loss, 6% above 10%, rare peaks of 50%. A ground station reconnects about 4 times a minute.</td><td>From measurement studies.</td></tr>
 </table></div>
+<p class="cap" style="margin-top:10px"><b>Lopsided the other way from phones.</b> In phone FL the slow side is the client’s upload, often 1 MB/s or less (McMahan et al., 2017), so early work on shrinking messages compressed what clients send back (Konečný et al., 2016). Here the slow, lossy direction is the uplink, which carries the global model <em>to</em> the satellite, so shrinking what the server sends matters at least as much. Lossy compression of the server’s model, plus Federated Dropout, where each client trains a smaller part of the model, combined with compression of what clients send back, has cut server-to-client traffic by up to 14 times and upload traffic by up to 28 times without degrading the final model (Caldas et al., 2018).</p>
 </section>
 
 <section class="box sec" id="s4" data-lv="1">

@@ -333,7 +333,7 @@ feature shift:   inputs of satellite k
 <li><b>Unequal sizes:</b> satellites hold different numbers of images.</li>
 <li><b>Resample:</b> draws the same kind of split again. Small α varies a lot between draws.</li>
 </ul>
-<p class="cap"><b>Reading the sliders.</b> The slider offers α = 100 (effectively IID), 1, 0.5, 0.3, 0.2 and 0.1, a range used in published split-learning experiments. “Resample” changes the random seed of the generated partition.</p>
+<p class="cap"><b>Reading the sliders.</b> The slider offers α = 100 (effectively IID), 1, 0.5, 0.3, 0.2 and 0.1, a range used in published split-learning experiments. The Dirichlet split comes from Hsu, Qi and Brown (2019). The n-class mode follows the “pathological” split used when FedAvg was introduced: MNIST sorted by digit and cut into 200 shards of 300 images, two shards for each of 100 clients, so most clients see only two digits (McMahan et al., 2017). “Resample” changes the random seed of the generated partition.</p>
 <div class="dv"><b>Developer view</b> <span class="cap">How the six satellites’ data is drawn, and the skew score.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def rng(seed):
     """Seeded generator (mulberry32). Returns a function that gives numbers in [0, 1)."""
     a = seed &amp; 0xFFFFFFFF
@@ -802,18 +802,21 @@ def bowl_matrix(l1, l2, deg):
     Rm = torch.tensor([[math.cos(t), -math.sin(t)], [math.sin(t), math.cos(t)]])
     return Rm @ torch.diag(torch.tensor([float(l1), float(l2)])) @ Rm.T
 
-def drift_run(s, E, lr=0.2, rounds=30):
-    """FedAvg with E local gradient steps per round on loss_k(w) = 1/2 (w - a_k)^T H_k (w - a_k)."""
+def drift_run(s, E, lr=0.2, rounds=30, scaffold=False):
+    """FedAvg (or idealized SCAFFOLD) with E local gradient steps per round on loss_k(w) = 1/2 (w - a_k)^T H_k (w - a_k)."""
     H = [bowl_matrix(*p) for p in DRP]
     A = [torch.tensor([o[0] * s, o[1] * s]) for o in DRO]
     g = torch.tensor([-3.0, 2.5])
     path, cos1 = [g.clone()], None
     for r in range(rounds):
+        # SCAFFOLD: c_k is satellite k's gradient at the global model, c their average (both zero for FedAvg)
+        cs = [Hk @ (g - ak) if scaffold else torch.zeros(2) for Hk, ak in zip(H, A)]
+        c = torch.stack(cs).mean(dim=0)
         ws = []
-        for Hk, ak in zip(H, A):
+        for Hk, ak, ck in zip(H, A, cs):
             w = g.clone()
             for _ in range(E):
-                w = w - lr * (Hk @ (w - ak))
+                w = w - lr * (Hk @ (w - ak) - ck + c)
             ws.append(w)
         if r == 0:
             d = [w - g for w in ws]
@@ -945,11 +948,12 @@ if __name__ == "__main__":
 <div>
 <div class="sl v"><label for="drs">Disagreement between satellites</label><input id="drs" type="range" min="0" max="10" value="10"><output id="drso"></output></div>
 <div class="sl v"><label for="dre">Local steps per round E</label><input id="dre" type="range" min="1" max="50" value="20"><output id="dreo"></output></div>
+<label style="display:block;font-size:14px;color:var(--mute);margin-top:10px"><input type="checkbox" id="drsc"> Correct the drift (SCAFFOLD)</label>
 <div class="stats" style="margin-top:12px"><div><b id="drd">–</b><span>distance from the best single model</span></div></div>
 <div class="lc" id="lcbox-m3drift">
-<p><span class="lk">Try</span>Set <b>Disagreement</b> to 0, then raise it to 10. With disagreement high, drag <b>Local steps per round E</b> from 50 down to 1.</p>
+<p><span class="lk">Try</span>Set <b>Disagreement</b> to 0, then raise it to 10. With disagreement high, drag <b>Local steps per round E</b> from 50 down to 1. Then set E back to 20 and tick <b>Correct the drift (SCAFFOLD)</b>.</p>
 <p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="drt"></span></p>
-<p><span class="lk">Takeaway</span>When the satellites’ best models differ, many local steps let each satellite run toward its own low point, and the average settles away from the best shared model. Fewer local steps keep it closer, at the price of more rounds.</p>
+<p><span class="lk">Takeaway</span>When the satellites’ best models differ, many local steps let each satellite run toward its own low point, and the average settles away from the best shared model. Fewer local steps keep it closer, at the price of more rounds. Correcting each satellite’s pull (SCAFFOLD) removes the gap while keeping the local steps, at the price of extra communication.</p>
 </div>
 
 <div class="lg"><span><i style="background:var(--ink)"></i>shared model path</span><span><i style="background:var(--acc)"></i>best single model ✕</span></div>
@@ -961,28 +965,33 @@ if __name__ == "__main__":
 <div class="loop l2">
 <div><b>Limit how far local training drifts</b>FedProx adds a proximal term that keeps each local model near the global one, and lets slow clients contribute partial work. In this toy it mostly slows the early rounds and gives little in the end (averages over 20 draws, μ = 0.5). After 3 rounds it is about 3 points lower with a Dirichlet label mix (α = 0.1 to 0.3). On the final accuracy it is within about 1 point for most settings and about 2 points lower at α = 0.1. It is higher, by about 1.5 points, only when each satellite holds one class and local training drifts a lot (in section 3 choose n = 1, then set E = 50 and μ = 0.5 in section 4). With an even label mix it changes almost nothing. So it is not a free improvement; whether it pays depends on how the data is skewed and how far local training drifts.</div>
 <div><b>Do fewer local steps</b>The analysis of local SGD gets worse under non-IID data: to reach the same rate the number of local updates has to be much smaller than in the IID case. Move E down in section 4 and the gap to the IID re-deal closes; the toy shows the same direction. The price depends on the skew. With a Dirichlet label mix, E = 1 ends about 0.5 to 3 points lower after 15 rounds than E = 5 (at α = 0.3, about 79 against 82 with the 10-draw button), so a smaller E needs more rounds. With one class per satellite the extra local steps are what cause the drift, so a smaller E is as good or better there.</div>
-<div><b>Share a small common dataset, or model outputs</b>A small globally shared dataset can be used (public, non-sensitive, or a distillation of the data) to make clients more similar. For example, the server holds a small public set that every client uses to fine-tune its local model. Related is knowledge distillation: clients share what their models output (their logits, the scores before the final probabilities) instead of raw data. Sending local data to the server breaks the privacy premise of FL, and sending proxy data to everyone needs effort to collect.</div>
-<div><b>Stop insisting on one model</b>Personalized or multi-task models are another option. Each client’s identity then becomes part of the model, which makes the degenerate cases easy (section 5). The cost is that a client with no data has no model, and a single global model is easier to validate before deployment.</div>
+<div style="grid-column:1/-1"><b>Correct the drift directly</b>SCAFFOLD (Karimireddy et al., 2020) gives every client a <em>control variate</em> c<sub>k</sub>, an estimate of the direction its own data pulls the model, and the server keeps their average c. Each local step uses the corrected gradient ∇F<sub>k</sub>(w) − c<sub>k</sub> + c: the client’s own pull is subtracted and the average pull is added back, so local training heads for the shared low point instead of the client’s own. Tick <em>Correct the drift (SCAFFOLD)</em> beside the drawing above: with many local steps the path now ends on the ✕. The price is twofold. Every round also sends a control variate as large as the model in each direction, so communication doubles. And each client must keep its c<sub>k</sub> from one round to the next, because the real algorithm corrects this round’s steps with the estimate made at the client’s previous round. That rules SCAFFOLD out for phones that may take part only once (Reddi et al., 2021), but a constellation sends to the same satellites every round, so it suits satellites. The drawing uses an idealized version: each c<sub>k</sub> is the satellite’s exact gradient at the current global model.</div>
+<div><b>Share a small common dataset, or model outputs</b>A small globally shared dataset can be used (public, non-sensitive, or a distillation of the data) to make clients more similar. For example, the server holds a small public set that every client uses to fine-tune its local model. Related is knowledge distillation: clients share what their models output (their logits, the scores before the final probabilities) instead of raw data. Sending local data to the server breaks the privacy premise of FL, and sending proxy data to everyone needs effort to collect. How much it can help: sharing a common set of 5% of the data with every client has raised accuracy on non-IID CIFAR-10 by about 30% (Zhao et al., 2018).</div>
+<div><b>Give the server an optimizer</b>FedAvg’s server simply moves to the average. Treating the average change as a gradient and adding momentum (FedAvgM; Hsu et al., 2019) or an adaptive step such as Adam or Yogi on the server (FedAdam, FedYogi; Reddi et al., 2021) smooths the zigzag between rounds. Server momentum alone has lifted CIFAR-10 accuracy from 30.1% to 76.9% in a highly skewed split (Hsu et al., 2019). On CIFAR-10 split by a Dirichlet distribution with α = 0.1 (100 clients, 10 per round, a 5-layer CNN), the mean accuracy over the last 10% of rounds was 42.8% for FedAvg, 46.3% for FedProx, 50.1% with server momentum and 54.6% with FedYogi (Zeng et al., 2024).</div>
+<div style="grid-column:1/-1"><b>Stop insisting on one model</b>Personalized or multi-task models are another option. Each client’s identity then becomes part of the model, which makes the degenerate cases easy (section 5). Common forms: fine-tune the global model on each client’s own data afterwards; share the lower layers and keep a small final layer on each client (FedPer; Arivazhagan et al., 2019); keep k models and let each client train the one that fits its data best (clustered FL, such as IFCA; Ghosh et al., 2020), where satellites in the same orbital plane or over the same region are natural clusters; or learn a starting point that adapts in a few local steps (Per-FedAvg; Fallah et al., 2020). The cost is that a client with no data has no model, and a single global model is easier to validate before deployment.</div>
 <div style="grid-column:1/-1"><b>Choose or group the clients</b>Instead of picking clients at random, a round can pick clients whose combined data looks more like the whole, so the sample is more representative. Hierarchical FL goes further: it groups clients with similar data, trains a sub-model for each group, then combines the sub-models into the global model. Which satellites can join a round is set by the orbit (Module 4), so free choice is limited. The demo uses all six satellites every round, so it cannot show this one.</div>
 </div>
-<p class="cap" style="margin-top:10px">Different kinds of skew call for different fixes. Under feature skew the labelling rule P(y | x) is shared, so one global model can make sense. When the same features get different labels on different clients, some personalization may be essential. And limiting any one client’s contribution, which privacy also needs (Module 1 section 7), is another way to change the objective under heterogeneity. Each of these trades something for its gain, often extra communication or extra computation, so a more robust method is not free.</p>
+<p class="cap" style="margin-top:10px">Different kinds of skew call for different fixes. Under feature skew the labelling rule P(y | x) is shared, so one global model can make sense. One documented fix for it keeps each client’s batch-normalization layers, which normalize the signals between layers of the network, local and averages the rest (FedBN; Li et al., 2021). That suits satellites whose sensors or calibration differ. When the same features get different labels on different clients, some personalization may be essential. And limiting any one client’s contribution, which privacy also needs (Module 1 section 7), is another way to change the objective under heterogeneity. Each of these trades something for its gain, often extra communication or extra computation, so a more robust method is not free.</p>
 <div class="dv"><b>Developer view</b> <span class="cap">FedAvg on three quadratic bowls, and the best single model.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def bowl_matrix(l1, l2, deg):
     t = deg * math.pi / 180
     Rm = torch.tensor([[math.cos(t), -math.sin(t)], [math.sin(t), math.cos(t)]])
     return Rm @ torch.diag(torch.tensor([float(l1), float(l2)])) @ Rm.T
 
-def drift_run(s, E, lr=0.2, rounds=30):
-    """FedAvg with E local gradient steps per round on loss_k(w) = 1/2 (w - a_k)^T H_k (w - a_k)."""
+def drift_run(s, E, lr=0.2, rounds=30, scaffold=False):
+    """FedAvg (or idealized SCAFFOLD) with E local gradient steps per round on loss_k(w) = 1/2 (w - a_k)^T H_k (w - a_k)."""
     H = [bowl_matrix(*p) for p in DRP]
     A = [torch.tensor([o[0] * s, o[1] * s]) for o in DRO]
     g = torch.tensor([-3.0, 2.5])
     path, cos1 = [g.clone()], None
     for r in range(rounds):
+        # SCAFFOLD: c_k is satellite k's gradient at the global model, c their average (both zero for FedAvg)
+        cs = [Hk @ (g - ak) if scaffold else torch.zeros(2) for Hk, ak in zip(H, A)]
+        c = torch.stack(cs).mean(dim=0)
         ws = []
-        for Hk, ak in zip(H, A):
+        for Hk, ak, ck in zip(H, A, cs):
             w = g.clone()
             for _ in range(E):
-                w = w - lr * (Hk @ (w - ak))
+                w = w - lr * (Hk @ (w - ak) - ck + c)
             ws.append(w)
         if r == 0:
             d = [w - g for w in ws]
@@ -1075,6 +1084,7 @@ def experiment(key, n=10):
 <h2>8 What this demo can and cannot tell you</h2>
 <ul class="cap" style="margin:4px 0 0;padding-left:20px">
 <li>A linear model on two features is far simpler than the CNNs used in practice. The class-mix effect shows clearly in update agreement and in per-satellite results, but the final-accuracy gap is often only a few points here. Larger effects (slower, unstable or divergent training) are described in harder settings and are not reproduced here.</li>
+<li><b>How large the cost gets in real studies.</b> A small CNN needs 18 rounds of FedAvg to reach 99% on MNIST with IID clients and 173 with the two-digit pathological split, about 10 times more, yet it still gets there; its authors called it “impressive that averaging provides any advantage (vs. actually diverging)” on such data (McMahan et al., 2017). With highly skewed data, in the extreme one class per client, accuracy drops of up to 11% on MNIST, 51% on CIFAR-10 and 55% on keyword spotting have been measured (Zhao et al., 2018). Non-IID is not always worse, though: on Shakespeare split by speaking role, which is naturally non-IID and unbalanced, FedAvg needs 41 rounds against 192 for an IID shuffle of the same text, probably because some roles have large local datasets, which makes extra local training worthwhile (McMahan et al., 2017).</li>
 <li>In this toy the non-IID cost shows up mostly as slower progress. With one class per satellite, the gap to the IID re-deal averages about 5 points after 2 rounds, 3 after 5 and 2 after 15 (10 seeds, E = 20, η = 0.5; reproduce it with the 10-draw button and Rounds set to 2, 5 and 15).</li>
 <li>One draw can mislead. If a class barely appears anywhere (small α), no method can learn it, and the pooled run suffers too. The 10-draw button shows how much results move between draws.</li>
 <li>All six satellites take part every round and each one holds the same number of images unless you switch that. Real satellites join unevenly (Module 4) and arrive stale (Module 5).</li>
@@ -1730,12 +1740,15 @@ function Hx(h, u) {                                         // multiply u by the
   a *= h.l1; b *= h.l2;
   return [h.c * a - h.s * b, h.s * a + h.c * b];
 }
-function driftRun(s, E) {
+function driftRun(s, E, scaf) {
   var H = bowls(), A = DRO.map(function (o) { return [o[0] * s, o[1] * s]; }), g = [-3, 2.5], tr = [g.slice()], cos1 = null, lr = .2, R = 30;
   for (var r = 0; r < R; r++) {
+    // SCAFFOLD (idealized): c_k is satellite k's gradient at the global model, c their average; both zero for FedAvg
+    var cs = A.map(function (a, k) { return scaf ? Hx(H[k], [g[0] - a[0], g[1] - a[1]]) : [0, 0]; }),
+        c = [(cs[0][0] + cs[1][0] + cs[2][0]) / 3, (cs[0][1] + cs[1][1] + cs[2][1]) / 3];
     var ws = A.map(function (a, k) {                       // each satellite runs E gradient steps on its own bowl
       var w = g.slice();
-      for (var e = 0; e < E; e++) { var gr = Hx(H[k], [w[0] - a[0], w[1] - a[1]]); w = [w[0] - lr * gr[0], w[1] - lr * gr[1]]; }
+      for (var e = 0; e < E; e++) { var gr = Hx(H[k], [w[0] - a[0], w[1] - a[1]]); gr = [gr[0] - cs[k][0] + c[0], gr[1] - cs[k][1] + c[1]]; w = [w[0] - lr * gr[0], w[1] - lr * gr[1]]; }
       return w;
     });
     if (r == 0) {
@@ -2037,7 +2050,7 @@ function devM3(st) {
   show('dv-local-state', st.D.cl.map(function (c, k) { return { satellite: 'S' + (k + 1), images: c.n, globalModelOwnData: acc(st.A.g, c.d), localOnlyOwnData: st.loc[k].own, localOnlyGlobalTest: st.loc[k].glob }; }));
 }
 function devM3Drift(s, E, DR) {
-  show('dv-drift-state', { disagreement: s, localSteps: E, optima: DR.A, bestSingleModel: DR.opt, afterRound30: DR.g, distance: DR.dist, agreementRound1: DR.cos1 });
+  show('dv-drift-state', { disagreement: s, localSteps: E, scaffold: !!DR.scaffold, optima: DR.A, bestSingleModel: DR.opt, afterRound30: DR.g, distance: DR.dist, agreementRound1: DR.cos1 });
 }
 
 function initM3() {
@@ -2205,7 +2218,7 @@ function gallery(){
 }
 function drift(){
  var s=+$('drs').value/10,E=+$('dre').value;$('drso').textContent=s.toFixed(1);$('dreo').textContent=E;
- var DR=driftRun(s,E),H=DR.H,A=DR.A,tr=DR.tr,g=DR.g,opt=DR.opt;devM3Drift(s,E,DR);
+ var sc=$('drsc').checked,DR=driftRun(s,E,sc),H=DR.H,A=DR.A,tr=DR.tr,g=DR.g,opt=DR.opt;DR.scaffold=sc;devM3Drift(s,E,DR);
  var S=44,ox=180,oy=140,X=function(v){return ox+v*S},Y=function(v){return oy+v*S},cl=[css('--c0'),css('--c1'),css('--c2')],h='';
  h+='<rect x="1" y="1" width="358" height="298" fill="none" stroke="'+css('--line')+'"/>';
  H.forEach(function(hh,k){var Lv=.8,r1_=Math.sqrt(2*Lv/hh.l1),r2_=Math.sqrt(2*Lv/hh.l2),ang=Math.atan2(hh.s,hh.c)*180/Math.PI;
@@ -2217,7 +2230,7 @@ function drift(){
  h+='<g stroke="'+css('--acc')+'" stroke-width="3"><line x1="'+(X(opt[0])-6)+'" y1="'+(Y(opt[1])-6)+'" x2="'+(X(opt[0])+6)+'" y2="'+(Y(opt[1])+6)+'"/><line x1="'+(X(opt[0])-6)+'" y1="'+(Y(opt[1])+6)+'" x2="'+(X(opt[0])+6)+'" y2="'+(Y(opt[1])-6)+'"/></g>';
  $('dr').innerHTML=h;
  var d=Math.hypot(g[0]-opt[0],g[1]-opt[1]);$('drd').textContent=d.toFixed(2);
- $('drt').textContent=s==0?'With no disagreement every bowl has the same low point, so any number of local steps leads to it.':(d<.1?'With '+E+' local step'+(E>1?'s':'')+' the shared model ends essentially on the best single model.':'The shared model has settled '+d.toFixed(2)+' map units away from the best single model, pulled toward the satellites’ own low points. Fewer local steps shrink that gap.');
+ $('drt').textContent=s==0?'With no disagreement every bowl has the same low point, so any number of local steps leads to it.':sc?(d<.1?'SCAFFOLD subtracts each satellite’s own pull and adds back the average pull, so every local step heads for the shared low point. After 30 rounds the model is '+d.toFixed(2)+' map units from the best single model, even with '+E+' local step'+(E>1?'s':'')+'.':'SCAFFOLD has not finished correcting the drift within 30 rounds: the model is still '+d.toFixed(2)+' map units from the best single model.'):s==0?'With no disagreement every bowl has the same low point, so any number of local steps leads to it.':(d<.1?'With '+E+' local step'+(E>1?'s':'')+' the shared model ends essentially on the best single model.':'The shared model has settled '+d.toFixed(2)+' map units away from the best single model, pulled toward the satellites’ own low points. Fewer local steps shrink that gap.');
 }
 function mtt(){
  var c=cols(),h='';for(var p=0;p<5;p++){h+=T(0,24+p*30,'Plane '+(p+1),{s:11});for(var i=0;i<8;i++){var idx=p*8+i,set=idx<20?0:1,x=70+i*46,y=14+p*30;h+='<rect x="'+x+'" y="'+y+'" width="36" height="18" rx="4" fill="'+c[set]+'" opacity=".85"/>'+T(x+18,y+13,idx+1,{a:'middle',s:10,c:'#fff'})}}
@@ -2225,7 +2238,7 @@ function mtt(){
  $('mt').innerHTML=h;
 }
 function vis3(){taxo();map();gallery();drift();mtt()}
-$('mpa').oninput=map;$('mpw').oninput=map;$('drs').oninput=drift;$('dre').oninput=drift;
+$('mpa').oninput=map;$('mpw').oninput=map;$('drs').oninput=drift;$('dre').oninput=drift;$('drsc').onchange=drift;
 
 vis3();
 full();
