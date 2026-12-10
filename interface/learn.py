@@ -110,10 +110,10 @@ def _run_questions(result: dict[str, Any]) -> list[dict[str, Any]]:
         answer = options[0] if delta > 0.01 else options[1] if delta < -0.01 else options[2]
         questions.append({
             "id": "run_accuracy", "topic": "Your run", "options": options, "answer": answer,
-            "question": "From round 0 to the final round, how did global test accuracy change in your run?",
+            "question": "From round 0 to the final round, how did held-out accuracy change in your run?",
             "explanation": (f"Round 0 accuracy was {float(acc[0]):.1%} and final accuracy was {float(acc[-1]):.1%} "
-                            f"after {len(acc) - 1} rounds. The untrained starting model gives every class equal scores, "
-                            "so round 0 sits near chance level (about 10% for 10 classes)."),
+                            f"after {cfg.get('rounds', len(acc) - 1)} communication steps. The randomly initialized model typically starts near chance, "
+                            "about 10% for 10 balanced classes."),
         })
 
     if len(loss) >= 2:
@@ -122,7 +122,7 @@ def _run_questions(result: dict[str, Any]) -> list[dict[str, Any]]:
         answer = options[0] if delta < -0.01 else options[1] if delta > 0.01 else options[2]
         questions.append({
             "id": "run_loss", "topic": "Your run", "options": options, "answer": answer,
-            "question": "How did the final global test loss compare with round 0?",
+            "question": "How did the final held-out loss compare with round 0?",
             "explanation": (f"Round 0 loss was {float(loss[0]):.3f} and final loss was {float(loss[-1]):.3f}. "
                             "Lower cross-entropy loss means the model assigns higher probability to the correct classes."),
         })
@@ -221,7 +221,7 @@ def _render_knowledge_check() -> None:
         st.subheader("1 · Your prediction")
         hypothesis = st.session_state.get("last_hypothesis")
         if not hypothesis:
-            st.caption("On Explore & Results, choose a prediction before pressing Run Simulation. It will appear here.")
+            st.caption("On Explore & Results, choose a prediction in Live EuroSAT Lab before running. It will appear here.")
         else:
             st.markdown(f"Before running, you predicted that non-IID data will… **{hypothesis.lower()}**")
             if hypothesis == SAFE_PREDICTION:
@@ -237,7 +237,7 @@ def _render_knowledge_check() -> None:
             st.info("Run an experiment in Explore & Results, then come back to answer questions about your own results.")
         else:
             cfg = result.get("config", {})
-            if result.get("result_source") != "measured":
+            if result.get("result_source") not in ("measured", "live_eurosat"):
                 st.warning("Illustrative example: synthetic prototype data, not measured EuroSAT training.")
             st.caption(f"Run settings · {cfg.get('partition')} · α = {cfg.get('alpha')} · "
                        f"{cfg.get('num_clients')} satellites · {cfg.get('rounds')} rounds · "

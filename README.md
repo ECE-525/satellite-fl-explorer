@@ -6,7 +6,7 @@ A Streamlit educational dashboard for federated learning in satellite networks.
 
 - **Overview**: navigation cards, conceptual satellite dashboard, and local Ollama tutor.
 - **Learn**: guided explanations of FedAvg, IID/non-IID data, and satellite constraints.
-- **Explore & Results**: measured pilot studies and a separate lightweight interactive prototype.
+- **Explore & Results**: measured pilot studies and a Live EuroSAT Lab.
 - **Knowledge Check**: scored multiple-choice questions with feedback.
 - **Research**: literature directions and advanced satellite-FL concepts.
 
@@ -24,9 +24,9 @@ The repository includes Member A's offline FedAvg results under `experiments/res
 
 **Metric caveat:** the pilot round curves are validation accuracy and validation cross-entropy loss. `final_test_metrics` is null; the reserved test split was not evaluated in these pilot runs. Do not label validation curves as test accuracy. These are offline sequential simulations, not measurements from real satellites, orbital passes, or radio links.
 
-## Interactive prototype
+## Live EuroSAT Lab
 
-The separate Interactive prototype mode runs a lightweight FedAvg example on synthetic features. It is deliberately distinguished from the measured EuroSAT CNN experiments.
+The live lab replaces the synthetic prototype with actual CNN training from scratch, with up to three configurable experiments. See [README_LIVE_LAB.md](README_LIVE_LAB.md) for local and cloud setup. Two additional saved satellite-communication studies are also included: contact frequency and stale update handling. Their curves are validation metrics, with simulated contacts and time.
 
 ## Run locally
 
@@ -61,7 +61,7 @@ Never commit API keys or `.streamlit/secrets.toml` to GitHub. A cloud-hosted Str
 ## Repository layout
 
 - `app.py`: main Streamlit application and page routing.
-- `backend/`: lightweight interactive prototype and measured-results data access helpers.
+- `backend/`: legacy simulator helpers and measured-results data access helpers.
 - `interface/`: Learn and measured-study visualization components.
 - `content/`: quiz questions and explanations.
 - `experiments/results/pilot/`: immutable offline measured experiment package.

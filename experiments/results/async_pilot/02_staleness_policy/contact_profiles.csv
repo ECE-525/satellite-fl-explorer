@@ -1,0 +1,17 @@
+case,client_id,scheduled_contacts_per_day,total_contact_opportunities_per_day,planned_contacts_over_horizon,relative_contact_weight,train_images
+constant mixing,0,10.68,30.48,178,14,635
+constant mixing,1,9.12,30.48,152,12,573
+constant mixing,2,6.12,30.48,102,8,881
+constant mixing,3,4.56,30.48,76,6,911
+inverse staleness,0,10.68,30.48,178,14,635
+inverse staleness,1,9.12,30.48,152,12,573
+inverse staleness,2,6.12,30.48,102,8,881
+inverse staleness,3,4.56,30.48,76,6,911
+exponential decay,0,10.68,30.48,178,14,635
+exponential decay,1,9.12,30.48,152,12,573
+exponential decay,2,6.12,30.48,102,8,881
+exponential decay,3,4.56,30.48,76,6,911
+reject stale > 3,0,10.68,30.48,178,14,635
+reject stale > 3,1,9.12,30.48,152,12,573
+reject stale > 3,2,6.12,30.48,102,8,881
+reject stale > 3,3,4.56,30.48,76,6,911

@@ -1,0 +1,13 @@
+case,client_id,scheduled_contacts_per_day,total_contact_opportunities_per_day,planned_contacts_over_horizon,relative_contact_weight,train_images
+equal,0,7.62,30.48,127,10,635
+equal,1,7.62,30.48,127,10,573
+equal,2,7.62,30.48,127,10,881
+equal,3,7.62,30.48,127,10,911
+slightly uneven,0,9.12,30.48,152,12,635
+slightly uneven,1,8.4,30.48,140,11,573
+slightly uneven,2,6.84,30.48,114,9,881
+slightly uneven,3,6.12,30.48,102,8,911
+strongly uneven,0,10.68,30.48,178,14,635
+strongly uneven,1,9.12,30.48,152,12,573
+strongly uneven,2,6.12,30.48,102,8,881
+strongly uneven,3,4.56,30.48,76,6,911

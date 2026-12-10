@@ -314,17 +314,21 @@ def metrics_figure(result: dict[str, Any], compact: bool = False) -> None:
     if not accuracy or not loss:
         st.info("The current result does not include accuracy and loss histories.")
         return
-    rounds = list(range(len(accuracy)))
-    accuracy_df = pd.DataFrame({"FL round": rounds, "Global test accuracy": accuracy})
-    loss_df = pd.DataFrame({"FL round": list(range(len(loss))), "Global test loss": loss})
+    rounds = metrics.get("steps", list(range(len(accuracy))))
+    measured = result.get("result_source") == "measured"
+    axis = "Server update" if result.get("config", {}).get("study") in ("contact_frequency", "staleness_policy") else "Communication step"
+    acc_label = "Validation accuracy" if measured else "Held-out accuracy"
+    loss_label = "Validation loss" if measured else "Held-out loss"
+    accuracy_df = pd.DataFrame({axis: rounds, acc_label: accuracy})
+    loss_df = pd.DataFrame({axis: rounds, loss_label: loss})
     left, right = st.columns(2)
     with left:
-        fig = px.line(accuracy_df, x="FL round", y="Global test accuracy", markers=True, title="Global test accuracy")
+        fig = px.line(accuracy_df, x=axis, y=acc_label, markers=True, title=acc_label)
         fig.update_yaxes(tickformat=".0%", rangemode="tozero")
         fig.update_layout(height=270 if compact else 325, margin=dict(l=10, r=10, t=55, b=10))
         st.plotly_chart(fig, use_container_width=True)
     with right:
-        fig = px.line(loss_df, x="FL round", y="Global test loss", markers=True, title="Global test loss")
+        fig = px.line(loss_df, x=axis, y=loss_label, markers=True, title=loss_label)
         fig.update_layout(height=270 if compact else 325, margin=dict(l=10, r=10, t=55, b=10))
         st.plotly_chart(fig, use_container_width=True)
     st.caption("Round 0 is the untrained baseline evaluation before any federated training.")
@@ -344,9 +348,11 @@ def local_tutor_answer(question: str, result: dict[str, Any] | None, page: str) 
         alpha_label = "IID reference (no Dirichlet α)" if raw_alpha is None else f"α = {float(raw_alpha):.2f}"
         return (f"The Dirichlet concentration α controls how class samples are split across clients. Smaller α values tend to create more uneven class mixes; larger α values tend to produce more balanced mixes. Your selected run uses {alpha_label}. α changes the data partition, not the model weights directly. The resulting effect on convergence should be measured rather than assumed.")
     if any(w in q for w in ["fedavg", "aggregation", "average", "global model"]):
+        if cfg.get("mode") == "Asynchronous":
+            return "This experiment uses asynchronous server mixing: arriving client models are mixed into the current server model, optionally accounting for staleness. Synchronous FedAvg instead averages the selected models by local sample counts."
         if result and result.get("result_source") == "measured":
             return ("FedAvg sends the current global model to selected clients, trains locally, then aggregates client model updates weighted by the clients' local sample counts. The selected curves are from saved offline EuroSAT RGB/CNN pilot runs; the app is displaying those results rather than retraining them.")
-        return ("FedAvg sends the current global model to participating clients, lets each train on local data, then averages the updated model parameters weighted by each client's sample count. This interactive prototype uses a small softmax classifier on synthetic features, not the measured EuroSAT/CNN experiments.")
+        return ("FedAvg sends the current global model to participating clients, lets each train on local data, then averages the updated model parameters weighted by each client's sample count. The Live EuroSAT Lab trains miniature CNNs on real EuroSAT images. Asynchronous mode instead mixes arriving models into the server model.")
     if any(w in q for w in ["accuracy", "loss", "result", "performance", "improve"]):
         if metrics.get("global_accuracy") and metrics.get("global_loss"):
             acc, loss = float(metrics["global_accuracy"][-1]), float(metrics["global_loss"][-1])
@@ -356,13 +362,13 @@ def local_tutor_answer(question: str, result: dict[str, Any] | None, page: str) 
                 return (f"For {case}, the saved run finishes at {acc:.1%} validation accuracy (round-0 baseline {initial:.1%}) "
                         f"and validation cross-entropy loss {loss:.4f}. These are measured offline validation results, "
                         "not held-out test metrics; the pilot did not run a final test evaluation.")
-            return (f"In the latest prototype run, final global test accuracy was {acc:.1%} (initial {initial:.1%}) "
-                    f"and final loss was {loss:.3f}. These metrics belong to the synthetic prototype, not the measured EuroSAT runs.")
-        return "Open Explore & Results and select a measured study or run the interactive prototype first."
+            return (f"In the inspected live run, final held-out accuracy was {acc:.1%} (initial {initial:.1%}) "
+                    f"and final loss was {loss:.3f}. These are live miniature EuroSAT metrics, not the saved validation curves.")
+        return "Open Explore & Results and select a measured study or run the Live EuroSAT Lab first."
+    if any(w in q for w in ["stale", "asynchronous", "async"]):
+        return "A stale update was computed from an older server model. The saved satellite studies and live lab illustrate asynchronous mixing and staleness policies; contacts are simulated."
     if any(w in q for w in ["map", "satellite", "contact", "orbit", "connected", "communication"]):
         return ("The map is a conceptual illustration of simulated FL clients and a ground station. Green satellites are treated as available in the displayed round; grey satellites are unavailable. Positions are illustrative markers, not real orbital propagation or a visibility calculation. The participation setting is what changes availability in the demo.")
-    if any(w in q for w in ["stale", "asynchronous", "async"]):
-        return "A stale update was computed from an older global-model version than the latest server model. Asynchronous FL can use updates without waiting for every client, but older updates may be less aligned with the current model. This is a research concept in the current website, not yet a full implementation."
     if any(w in q for w in ["split", "sfl", "split learning"]):
         return "Split learning divides a neural network between parties. A satellite may execute early layers and send activations to a ground station, which executes the remaining layers. Split federated learning combines this with multiple clients; it can reduce some onboard computation but introduces activation/gradient communication and intermittent-link challenges. This page illustrates the idea rather than implementing SatSFL."
     if any(w in q for w in ["iid", "independent", "identically"]):
@@ -370,10 +376,12 @@ def local_tutor_answer(question: str, result: dict[str, Any] | None, page: str) 
     if any(w in q for w in ["participation", "dropout", "budget", "resource", "epoch"]):
         rate = float(cfg.get("participation_rate", 1.0))
         count = int(cfg.get("num_clients", 4))
+        if cfg.get("study") in ("contact_frequency", "staleness_policy"):
+            return f"The saved asynchronous study has {count} satellites, with contact opportunities determined by the simulated schedule rather than random synchronous participation. Inspect the selected case’s contact profile and accepted updates."
         if result and result.get("result_source") == "measured":
             return (f"The selected measured run has {count} clients and a configured participation rate of {rate:.0%}. "
                     "The saved per-round records identify which client IDs actually participated. Participation was randomly selected in each round; these are offline simulation records, not measured satellite contact windows.")
-        return f"The current prototype has {count} clients and uses a participation rate of {rate:.0%}; at least one client contributes each round. Reducing participation can reduce simulated upload traffic but also means fewer local datasets contribute to each global update. This is a simplified availability model, not a radio simulation."
+        return f"The live configuration has {count} clients and a participation cap of {rate:.0%}; contacts may be fewer, including zero. Reducing participation can reduce simulated upload traffic but also means fewer local datasets contribute to each global update. This is a simplified availability model, not a radio simulation."
     return (f"I can help with FedAvg, IID vs non-IID data, α, training accuracy/loss, satellite contact, participation, stale updates, and split federated learning. You're currently on the {page} page. Try asking, for example, 'What does alpha control?' or 'Explain the latest accuracy.'")
 
 
@@ -383,7 +391,7 @@ TUTOR_INSTRUCTIONS = (
     "Have a natural, multi-turn conversation. Explain concepts clearly for university students who know basic "
     "deep learning, use equations or examples when helpful, ask a brief clarifying question when needed, and "
     "connect answers to the current experiment when relevant. Be honest about uncertainty. "
-    "Do not claim synthetic-demo metrics are EuroSAT results. For measured offline runs, call the plotted curves "
+    "Distinguish live miniature EuroSAT held-out metrics from saved validation metrics and illustrative examples. For measured offline runs, call the plotted curves "
     "validation accuracy and validation loss, never test metrics; the pilot has no final held-out test evaluation. "
     "Clearly distinguish implemented features from "
     "research ideas that are only illustrated. Keep most responses under about 150 words unless the user asks "
@@ -407,14 +415,14 @@ def build_tutor_context(result: dict[str, Any] | None, page: str) -> dict[str, A
             "final_global_loss": losses[-1] if losses else None,
             "selected_round": cfg.get("selected_round") if is_measured else None,
             "selected_round_metrics": result.get("selected_round_metrics") if is_measured else None,
-            "metric_split": result.get("round_metric_split", "validation" if is_measured else "prototype test") if result else None,
+            "metric_split": result.get("round_metric_split", "validation" if is_measured else "held-out") if result else None,
         } if result else None,
         "interpretation_limits": (
-            "The selected result is an offline measured FedAvg run on EuroSAT RGB data. Its round-by-round metrics "
+            "The selected result is a saved EuroSAT RGB training run (synchronous FedAvg or asynchronous mixing). Its recorded metrics "
             "are validation accuracy and validation cross-entropy loss. The pilot reserves a held-out test set but "
-            "does not evaluate it (final_test_metrics is null). These experiments do not measure real satellite radio links or orbital motion."
+            "does not evaluate it (final_test_metrics is null). Saved communication studies use simulated time and asynchronous server updates, not synchronous rounds. These experiments do not measure real satellite radio links or orbital motion."
             if is_measured else
-            "The interactive prototype uses synthetic feature vectors and a lightweight classifier, not the measured EuroSAT CNN runs. "
+            "The live lab trains miniature CNNs from scratch on real EuroSAT RGB images; its reported metrics use a held-out split. No live metrics exist until a run completes. "
             "The map and coverage regions are illustrative, not orbital propagation or real contact calculations."
         ),
     }
@@ -640,9 +648,9 @@ def render_overview() -> None:
 
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Simulated satellites", clients)
-    m2.metric("Clients available", f"{active_count}/{clients}")
-    m3.metric("Latest test accuracy", f"{final_acc:.1%}" if final_acc is not None else "Not run yet")
-    m4.metric("Learning algorithm", "FedAvg")
+    m2.metric("Clients available", "Illustrative" if participants is None else f"{active_count}/{clients}")
+    m3.metric("Validation accuracy" if result and result.get("result_source") == "measured" else "Latest held-out accuracy", f"{final_acc:.1%}" if final_acc is not None else "Not run yet")
+    m4.metric("Learning algorithm", "Async mix" if cfg.get("mode") == "Asynchronous" else "FedAvg")
 
     map_col, tutor_col = st.columns([1.65, 1])
     with map_col:
@@ -667,7 +675,7 @@ def render_overview() -> None:
                 st.rerun()
             if result and final_acc is not None:
                 st.markdown("**Latest run insight**")
-                st.write(f"Global test accuracy changed from {last_acc[0]:.1%} to {last_acc[-1]:.1%} over {cfg.get('rounds', len(last_acc)-1)} rounds.")
+                st.write(f"{'Validation' if result.get('result_source') == 'measured' else 'Held-out'} accuracy changed from {last_acc[0]:.1%} to {last_acc[-1]:.1%} over {cfg.get('rounds', len(last_acc)-1)} steps/updates.")
             else:
                 st.markdown("**Start here**")
                 st.write("Choose Learn for the concepts, then open Explore & Results to run an experiment. Knowledge Check contains scored questions with feedback.")
@@ -680,7 +688,7 @@ def render_overview() -> None:
             st.write("No experiment yet. Run one from Explore & Results to populate this panel.")
             st.progress(0.0, text="Waiting for first training run")
 
-    st.caption("Prototype limitation: current FedAvg metrics use synthetic feature vectors and a linear classifier, not EuroSAT imagery/CNN. Client map markers are illustrative.")
+    st.caption("Live lab metrics use held-out EuroSAT images; saved studies use validation curves. Client map markers are illustrative.")
 
 def reset_explore_settings() -> None:
     """Reset Explore widgets via a Streamlit callback (before widgets rerender)."""
@@ -864,206 +872,31 @@ def render_contact_window(num_clients: int = 4, key_prefix: str = "contact") -> 
 
 
 def render_explore() -> None:
-    """Dashboard-style exploration page matching the brainstorming mockup."""
+    """Keep the measured studies and replace the synthetic demo with real training."""
     st.markdown(
         """<div class='hero'><div class='eyebrow'>MODULE 02 · INTERACTIVE EXPERIMENT</div>
 <h1>🛰️ Explore & Results: Satellite Federated Learning</h1>
-<p>Compare offline measured EuroSAT/FedAvg studies, or open the lightweight interactive prototype.</p></div>""",
+<p>Compare seven saved EuroSAT studies or train up to three live satellite networks.</p></div>""",
         unsafe_allow_html=True,
     )
-
-    explore_mode = st.radio(
-        "Experiment mode",
-        ["Measured parameter studies", "Interactive prototype"],
-        horizontal=True,
-        key="explore_mode",
-        help="Measured studies display Member A's saved 50-round EuroSAT experiments. The prototype runs a separate synthetic-data demo.",
-    )
-    if explore_mode == "Measured parameter studies":
+    if st.session_state.get("explore_mode") == "Interactive prototype":
+        st.session_state["explore_mode"] = "Live EuroSAT Lab"
+    mode = st.radio("Experiment mode", ["Measured parameter studies", "Live EuroSAT Lab"],
+                    horizontal=True, key="explore_mode",
+                    help="Saved studies show validation results; the live lab trains real CNNs and evaluates held-out images.")
+    if mode == "Measured parameter studies":
         measured_result = render_measured_studies()
         st.session_state["active_measured_result"] = measured_result
         _render_tutor_compact(measured_result, "Measured Parameter Studies")
         return
-
     st.session_state["active_measured_result"] = None
-    st.info("Interactive prototype: this mode runs a lightweight synthetic-feature FedAvg demonstration. It is separate from the measured EuroSAT results.")
-
-    # The left navigation remains in Streamlit's sidebar; controls occupy the
-    # left panel of the main canvas, as in the team's mockup.
-    controls_col, clients_col, map_col = st.columns([0.92, 1.15, 1.55], gap="small")
-    with controls_col, st.container(border=True):
-        st.markdown("<div class='panel-title'>⚙️ Simulation Controls</div>", unsafe_allow_html=True)
-        # CHANGED: no value=/index= here; defaults come from EXPLORE_DEFAULTS in session state
-        num_clients = st.select_slider("Number of satellites (K)", options=[2, 3, 4, 5, 6, 8], key="explore_clients")
-        partition = st.selectbox("Data distribution", ["Non-IID", "IID"], key="explore_partition")
-        alpha = st.slider("Dirichlet alpha (α)", min_value=0.05, max_value=2.0, step=0.05,
-                          disabled=(partition == "IID"), help="Smaller alpha usually creates more uneven class mixtures.", key="explore_alpha")
-        # CHANGED: max 5 to match the backend's cap
-        local_epochs = st.slider("Local epochs (E)", 1, 5, key="explore_epochs",
-                                 help="Local training passes per round (capped at 5 to keep runs fast).")
-        rounds = st.slider("Communication rounds (T)", 1, 30, key="explore_rounds")
-        participation = st.slider("Client contact availability", 0.25, 1.0, step=0.25,
-                                  help="Simplified participation rate, not a physical orbit/contact calculation.", key="explore_participation")
-        seed = st.number_input("Random seed", min_value=0, max_value=9999, step=1, key="explore_seed")
-        hypothesis = st.radio("Prediction: non-IID data will…", ["Probably have no effect", "May change convergence/performance", "Always lower accuracy"], key="explore_hypothesis")
-        run_clicked = st.button("▶  Run Simulation", type="primary", use_container_width=True)
-        st.button("↺ Reset controls", on_click=reset_explore_settings, use_container_width=True)
-        run_error_slot = st.empty()  # NEW: errors appear next to the controls
-
-    preview = pd.DataFrame(cached_preview(int(num_clients), partition, float(alpha), int(seed)))
-    with clients_col, st.container(border=True):
-        st.markdown("<div class='panel-title'>Satellite Clients · Local Data Distribution</div>", unsafe_allow_html=True)
-        st.caption("Live preview of each client's local samples for the current controls (no training).")
-        _client_preview_cards(preview, max_clients=int(num_clients))
-
-    result_before_run = st.session_state.get("last_result") or read_preset_results()
-    # A fixed, real run of the lightweight synthetic model gives the initial
-    # dashboard populated charts; it is clearly labelled as a reference run.
-    reference_result = cached_experiment(3, "Non-IID", 0.3, 10, 2, 42, 0.75)
-    participants = None
-    map_result = result_before_run or reference_result
-    if map_result:
-        participation_rounds = map_result.get("participation", {}).get("clients_per_round", [])
-        participants = participation_rounds[-1] if participation_rounds else None
-    with map_col, st.container(border=True):
-        st.markdown("<div class='panel-title'>Satellite Ground Tracks & Contact Regions</div>", unsafe_allow_html=True)
-        st.plotly_chart(map_figure(int(num_clients), participants, int(seed)), use_container_width=True, config={"displayModeBar": False}, key="explore_satellite_map")
-        st.caption("Illustrative positions and contact regions; not real orbital propagation.")
-
-    render_contact_window(int(num_clients), "prototype_contact")
-
-    # A run is performed only when the user presses the button.
-    if run_clicked:
-        try:
-            started = time.perf_counter()
-            with st.spinner("Training local clients and aggregating FedAvg updates…"):
-                result = cached_experiment(int(num_clients), partition, float(alpha), int(rounds), int(local_epochs), int(seed), float(participation))
-            # NEW: honest timing and cache labelling
-            st.session_state.last_wall_clock = time.perf_counter() - started
-            st.session_state.last_run_was_cached = any(
-                r.get("config") == result.get("config") for r in st.session_state.run_history
-            )
-            st.session_state.last_result = result
-            st.session_state.run_history.append(result)
-            st.session_state.run_history = st.session_state.run_history[-6:]
-            st.session_state.last_hypothesis = hypothesis
-            st.session_state.last_hypothesis_correct = hypothesis == "May change convergence/performance"
-            st.rerun()
-        except Exception as exc:
-            run_error_slot.error(f"The simulation failed ({type(exc).__name__}: {exc}). Try different settings.")
-
-    st.markdown("### Training Performance")
-    current_result = st.session_state.get("last_result") or read_preset_results()
-    shown = current_result or reference_result
-
-    # NEW: illustrative-source banner
-    if shown and shown.get("result_source") != "measured":
-        st.warning("Illustrative example: these curves come from real FedAvg arithmetic on synthetic feature "
-                   "vectors, not measured EuroSAT/CNN training.")
-
-    # NEW: flag results that no longer match the controls
-    if current_result:
-        last_cfg = current_result.get("config", {})
-        form_cfg = {
-            "num_clients": int(num_clients), "partition": partition, "alpha": float(alpha),
-            "rounds": int(rounds), "local_epochs": int(local_epochs), "seed": int(seed),
-            "participation_rate": float(participation),
-        }
-        if any(last_cfg.get(k) != v for k, v in form_cfg.items()):
-            st.info("Controls have changed since this run. The results below belong to the previous configuration "
-                    "(see 'Experiment configuration'). Press Run Simulation to generate results for the new settings.")
-
-    if current_result:
-        _dashboard_metric_charts(current_result)
-    else:
-        st.caption("Reference curves below come from a fixed default run of the synthetic prototype; press Run Simulation to replace them with your selected settings.")
-        _dashboard_metric_charts(reference_result)
-
-    # Results live on this same page as the controls.
-    if current_result:
-        metrics = current_result.get("metrics", {})
-        cfg = current_result.get("config", {})
-        communication = current_result.get("communication", {})
-        accuracy_values = metrics.get("global_accuracy", [])
-        loss_values = metrics.get("global_loss", [])
-        st.markdown("### Results & interpretation")
-        r1, r2, r3, r4 = st.columns(4)
-        if accuracy_values:
-            r1.metric("Final test accuracy", f"{float(accuracy_values[-1]):.1%}",
-                      delta=f"{float(accuracy_values[-1]) - float(accuracy_values[0]):+.1%}")
-        else:
-            r1.metric("Final test accuracy", "—")
-        r2.metric("Final test loss", f"{float(loss_values[-1]):.3f}" if loss_values else "—")
-        r3.metric("Backend runtime", f"{float(current_result.get('runtime_seconds', 0)):.2f} s")
-        r4.metric("Client participation", f"{float(cfg.get('participation_rate', 1.0)):.0%}")
-        # NEW: cache + timing notes
-        if st.session_state.get("last_run_was_cached"):
-            st.caption("ⓘ Same settings as an earlier run: result reused from cache; backend runtime shown is from the original run.")
-        if st.session_state.get("last_wall_clock") is not None:
-            st.caption(f"Wall-clock time from Run press to result: {st.session_state.last_wall_clock:.2f} s "
-                       "(excludes chart rendering).")
-        st.caption(f"Run metadata · partition: {cfg.get('partition')} · α: {cfg.get('alpha')} · seed: {cfg.get('seed')} · "
-                   f"local epochs: {cfg.get('local_epochs')} · train samples: {sum(current_result.get('client_sizes', [])):,} · "
-                   f"source: {current_result.get('result_source', 'unknown')}")
-
-        with st.expander("Communication and compute estimates"):
-            c1, c2, c3 = st.columns(3)
-            c1.metric("Model parameters", f"{int(communication.get('parameters', 0)):,}")
-            c2.metric("Estimated upload", f"{int(communication.get('estimated_upload_bytes_total', 0)):,} bytes")
-            c3.metric("Local example-epochs", f"{int(communication.get('local_example_epochs', 0)):,}")
-            st.caption("Simplified estimates for uncompressed float32 parameter uploads; they exclude protocol overhead, downlink, retransmission, and real radio constraints.")
-
-        if st.session_state.get("last_hypothesis"):
-            st.markdown("**Your prediction:** " + str(st.session_state.last_hypothesis))
-            if st.session_state.get("last_hypothesis_correct"):
-                st.success("Good hypothesis. Heterogeneity can change convergence and performance; the outcome depends on the data, model, and training settings.")
-            else:
-                st.info("A safer conclusion is that heterogeneity may change convergence/performance; it does not guarantee lower accuracy in every run.")
-
-        with st.expander("Experiment configuration and caveats"):
-            st.json(cfg)
-            st.write(current_result.get("note", ""))
-
-        if len(st.session_state.run_history) > 1:
-            st.markdown("**Compare recent runs**")
-            history_rows = []
-            for index, run in enumerate(st.session_state.run_history, start=1):
-                run_cfg = run.get("config", {})
-                run_metrics = run.get("metrics", {})
-                run_acc = run_metrics.get("global_accuracy", [])
-                run_loss = run_metrics.get("global_loss", [])
-                history_rows.append({
-                    "Run": index,
-                    "Partition": run_cfg.get("partition", "?"),
-                    "α": run_cfg.get("alpha", None),
-                    "Clients": run_cfg.get("num_clients", None),
-                    "Participation": run_cfg.get("participation_rate", 1.0),
-                    "Final accuracy": run_acc[-1] if run_acc else None,
-                    "Final loss": run_loss[-1] if run_loss else None,
-                })
-            history_df = pd.DataFrame(history_rows)
-            st.dataframe(history_df.style.format({"α": "{:.2f}", "Participation": "{:.0%}", "Final accuracy": "{:.1%}", "Final loss": "{:.3f}"}), use_container_width=True, hide_index=True)
-
-    class_col, tutor_col = st.columns([1.35, 1], gap="small")
-    with class_col, st.container(border=True):
-        st.markdown("<div class='panel-title'>Land-Cover Classes</div>", unsafe_allow_html=True)
-        st.caption("Class labels used by the current result. These are schematic cards, not real EuroSAT thumbnails.")
-        # CHANGED: built from the result's class list, not hardcoded
-        class_names = (shown or {}).get("class_names", CLASS_NAMES)
-        for row_start in range(0, len(class_names), 5):
-            row = class_names[row_start:row_start + 5]
-            for col, label in zip(st.columns(5), row):
-                emoji, color = CLASS_STYLE.get(label, ("🛰️", "#f7fbff"))
-                with col:
-                    st.markdown(
-                        f"<div class='land-card' style='background:{color}'><div class='land-emoji'>{emoji}</div>"
-                        f"<div style='font-size:.70rem;font-weight:700;color:#28445f'>{label}</div></div>",
-                        unsafe_allow_html=True,
-                    )
-    with tutor_col, st.container(border=True):
-        _render_tutor_compact(current_result, "Explore & Results")
-
-    st.caption("Prototype note: training currently uses synthetic feature vectors and a linear softmax classifier, not actual EuroSAT images/CNN. Contact areas and satellite positions are illustrative.")
+    try:
+        from live_lab.app import render_lab
+    except ImportError as exc:
+        st.error(f"Live lab dependencies unavailable: {exc}. Saved studies remain available.")
+        return
+    render_lab(embedded=True)
+    _render_tutor_compact(st.session_state.get("last_result"), "Live EuroSAT Lab")
 
 
 def render_research() -> None:
@@ -1083,11 +916,12 @@ def render_research() -> None:
 
     st.subheader("Demonstration status")
     status_df = pd.DataFrame([
-        {"Concept": "IID / non-IID data partitioning", "Status": "Implemented in prototype"},
-        {"Concept": "FedAvg training loop", "Status": "Implemented on synthetic features"},
+        {"Concept": "IID / non-IID data partitioning", "Status": "Saved studies and live lab"},
+        {"Concept": "FedAvg training loop", "Status": "Real EuroSAT CNN training"},
         {"Concept": "Intermittent participation", "Status": "Simplified participation model"},
         {"Concept": "Orbital visibility", "Status": "Illustrative map only"},
-        {"Concept": "FedProx / FedAsync / SatSFL", "Status": "Research direction, not implemented"},
+        {"Concept": "Asynchronous FL", "Status": "Saved satellite studies and simplified live model mixing"},
+        {"Concept": "FedProx / SatSFL", "Status": "Research directions, not implemented"},
     ])
     st.dataframe(status_df, use_container_width=True, hide_index=True)
     st.caption("Please cite the specific papers used in the final report. Repository links are starting points, not evidence that every feature is implemented in this app.")
@@ -1148,7 +982,7 @@ def main() -> None:
             render_research()
 
         st.divider()
-        st.caption("Satellite FL Explorer · Educational prototype · synthetic benchmark unless otherwise stated")
+        st.caption("Satellite FL Explorer · Educational laboratory · saved validation studies and live held-out results")
 
 
 if __name__ == "__main__":
