@@ -1,71 +1,290 @@
-# Satellite FL Explorer
 
-A Streamlit educational dashboard for federated learning in satellite networks.
+# SatFL Explorer
 
-## Main pages
+## Interactive Learning and Experimentation for Satellite Federated Learning
 
-- **Overview**: navigation cards, conceptual satellite dashboard, and local Ollama tutor.
-- **Learn**: guided explanations of FedAvg, IID/non-IID data, and satellite constraints.
-- **Explore & Results**: measured pilot studies and a Live EuroSAT Lab.
-- **Knowledge Check**: scored multiple-choice questions with feedback.
-- **Research**: literature directions and advanced satellite-FL concepts.
+ECE 425/525 — Visual AI  
+University of Arizona  
+Fall 2026
 
-## Measured pilot studies
+## Team Members
 
-The repository includes Member A's offline FedAvg results under `experiments/results/pilot/`:
+- Miguel Ayala
+- Dara Franklin
+- Riley Erskine
 
-1. Data distribution: IID and Dirichlet alpha values 0.1, 0.2, 0.6, 1.0.
-2. Number of clients: 2, 4, 8, 16.
-3. Local epochs: 1, 2, 5.
-4. Client participation: 12.5%, 25%, 50%, 75%, 100%.
-5. Training images: 1,000, 2,000, 4,000, 6,000.
+## Project Links
 
-`index.csv` indexes the runs; each study folder contains `round_curves.csv`, per-run JSON files, summaries, and comparison plots. `manifest.json` records the configurations and split fingerprints. The Streamlit app loads the saved curves and run details; it does not retrain these measured experiments.
+- **Live Website:** [SatFL Explorer](https://satellite-fl-explorer-vrq4fshpvuarufej3smux5.streamlit.app/)
+- **Demonstration Video:** [Final Project Demo](https://youtu.be/cYW6nuvj7Jk)
+- **Source Code:** [GitHub Repository](https://github.com/Exh0d/satellite-fl-explorer)
 
-**Metric caveat:** the pilot round curves are validation accuracy and validation cross-entropy loss. `final_test_metrics` is null; the reserved test split was not evaluated in these pilot runs. Do not label validation curves as test accuracy. These are offline sequential simulations, not measurements from real satellites, orbital passes, or radio links.
+## Project Overview
 
-## Live EuroSAT Lab
+SatFL Explorer is an interactive educational web application designed to help students and engineers understand federated learning (FL) in satellite networks.
 
-The live lab replaces the synthetic prototype with actual CNN training from scratch, with up to three configurable experiments. See [README_LIVE_LAB.md](README_LIVE_LAB.md) for local and cloud setup. Two additional saved satellite-communication studies are also included: contact frequency and stale update handling. Their curves are validation metrics, with simulated contacts and time.
+Federated learning enables distributed clients to collaboratively train a shared machine learning model without directly exchanging their local training data. Satellite networks introduce additional challenges, including heterogeneous data distributions, intermittent communication, uneven client participation, and stale model updates.
 
-## Run locally
+The platform combines interactive educational modules, recorded experimental results, real-time parameter exploration, live EuroSAT model training, knowledge checks, and an integrated AI tutor.
 
-Python 3.10+ recommended.
+## Main Features
+
+### Overview
+
+- Centralized navigation and learning pathway.
+- Illustrative satellite constellation and ground-station visualization.
+- Experiment summary metrics.
+- Integrated AI tutor.
+
+### Learn
+
+Eight interactive educational modules covering:
+
+1. Federated learning fundamentals
+2. Satellite applications
+3. IID and non-IID data
+4. Intermittent satellite contact
+5. Staleness and scheduling
+6. Resource heterogeneity
+7. Inter-satellite links
+8. Split federated learning
+
+The learning modules include interactive visualizations, adjustable parameters, and activities organized around beginner, intermediate, and advanced learning objectives.
+
+### Explore & Results — Measured Parameter Studies
+
+Seven recorded experimental studies examine:
+
+- IID and non-IID data distributions
+- Number of satellite clients
+- Number of local training epochs
+- Client participation
+- Training dataset size
+- Satellite contact imbalance
+- Stale-update handling policies
+
+Users can compare experimental configurations, inspect communication rounds, and explore recorded validation accuracy, loss, data distributions, and communication behavior.
+
+These results were generated through previously conducted EuroSAT experiments and are loaded from saved data rather than retrained when users change a control.
+
+### Live EuroSAT Lab
+
+The Live EuroSAT Lab performs on-demand federated learning using PyTorch CNN models and a subset of real EuroSAT satellite imagery.
+
+Users can configure and compare up to three independent experiments by adjusting:
+
+- Number of satellites
+- Training dataset size
+- Local epochs
+- Communication steps
+- IID or non-IID data distribution
+- Dirichlet concentration parameter
+- Client participation
+- Contact probability and imbalance
+- Synchronous or asynchronous aggregation
+- Communication delays
+- Staleness policies
+
+Experimental results include validation accuracy, cross-entropy loss, accepted uploads, communication payload, class distributions, and confusion matrices.
+
+### Knowledge Check
+
+Interactive questions and explanatory feedback reinforce federated learning concepts and encourage users to interpret experimental results.
+
+### AI Tutor
+
+The integrated AI tutor provides additional explanations about federated learning, satellite communication constraints, and available experimental results.
+
+The deployed tutor uses Groq's hosted AI inference API. A limited built-in educational helper is available as a fallback when the external AI service is unavailable.
+
+### Research
+
+The Research section provides additional literature and resources related to federated learning and satellite communication systems.
+
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Python | Application and backend development |
+| Streamlit | Interactive web interface |
+| PyTorch | CNN training and federated learning experiments |
+| Plotly | Interactive experimental visualizations |
+| NumPy | Numerical processing |
+| Pandas | Experimental data processing |
+| EuroSAT | Satellite image classification dataset |
+| Groq API | Hosted AI tutor inference |
+| GitHub | Source-code management |
+| Streamlit Community Cloud | Website deployment |
+
+## Installation and Local Setup
+
+### Prerequisites
+
+- Python 3.12
+- pip
+- Git, if cloning the repository
+- Internet access for hosted AI tutor functionality
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/Exh0d/satellite-fl-explorer.git
+cd satellite-fl-explorer
+```
+
+Alternatively, download the repository as a ZIP file and extract it.
+
+### 2. Create a Virtual Environment
+
+Windows (PowerShell):
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe -m streamlit run app.py
+py -m venv .venv
 ```
 
-Or activate the environment and run `streamlit run app.py`.
+macOS/Linux:
 
-## AI tutor setup
+```bash
+python3 -m venv .venv
+```
 
-The tutor supports two full-AI connection options plus a built-in educational fallback:
+### 3. Install Dependencies
 
-- **Streamlit Community Cloud (recommended):** add `GROQ_API_KEY = "your-key"` under the app's **Settings → Secrets**. The app uses Groq's hosted, OpenAI-compatible chat API and the model configured by `GROQ_MODEL` (default: `llama-3.3-70b-versatile`). Restart/reboot the app after adding secrets.
-- **Local development:** install Ollama, then run `ollama pull llama3.2` and `ollama serve`. The default local endpoint is `http://localhost:11434`; override it with `OLLAMA_URL` and `OLLAMA_MODEL` if needed.
-- If neither service is configured or reachable, the app uses a small built-in topic helper. It is not a generative AI model.
+Windows:
 
-Example Streamlit secrets for hosted deployment:
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+macOS/Linux:
+
+```bash
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+### 4. Configure the AI Tutor (Optional)
+
+Create a Groq API key at:
+
+https://console.groq.com/keys
+
+Create a file named `.streamlit/secrets.toml` inside the project directory.
+
+Add the following configuration:
 
 ```toml
-GROQ_API_KEY = "your-groq-api-key"
-# Optional:
-# GROQ_MODEL = "llama-3.3-70b-versatile"
+GROQ_API_KEY = "YOUR_API_KEY"
+GROQ_MODEL = "openai/gpt-oss-120b"
 ```
 
-Never commit API keys or `.streamlit/secrets.toml` to GitHub. A cloud-hosted Streamlit app cannot connect to Ollama running on your personal laptop via `localhost`; use the hosted endpoint option for deployment.
+Replace `YOUR_API_KEY` with your own API key.
 
-## Repository layout
+Do not commit API keys or the secrets.toml file to GitHub.
 
-- `app.py`: main Streamlit application and page routing.
-- `backend/`: legacy simulator helpers and measured-results data access helpers.
-- `interface/`: Learn and measured-study visualization components.
-- `content/`: quiz questions and explanations.
-- `experiments/results/pilot/`: immutable offline measured experiment package.
+When deploying through Streamlit Community Cloud, enter these values in the application's Secrets settings instead.
 
-## Reproducibility
+### 5. Run the Application
 
-The saved runs contain configuration metadata, random seed, validation/test split fingerprints, per-round validation metrics, client-level local training metrics, and actual participant IDs. The charts should be interpreted together with those recorded configurations; no general claim that one parameter value is always better is implied.
+Windows:
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+macOS/Linux:
+
+```bash
+.venv/bin/python -m streamlit run app.py
+```
+
+Open the local URL displayed in the terminal, typically:
+
+http://localhost:8501
+
+## System Architecture
+
+The application contains three main functional components:
+
+1. **Educational Interface:** Interactive learning modules, knowledge checks, research resources, and AI tutor assistance.
+
+2. **Recorded Experimental Studies:** Previously generated PyTorch EuroSAT experimental results stored in CSV/JSON files and displayed through interactive Plotly visualizations.
+
+3. **Live EuroSAT Lab:** On-demand server-side CNN training with configurable federated learning and simulated satellite communication conditions.
+
+Recorded experiments and live training are separate computation paths. Selecting recorded results does not initiate new model training.
+
+## Performance
+
+Local interface response-time testing was conducted on a Lenovo Yoga Pro 9 laptop equipped with an Intel Core Ultra 7 processor and NVIDIA GeForce RTX 4050 GPU.
+
+Ten interactions were measured using Python's `time.perf_counter()`, resulting in an average server-side response time of 0.612 seconds.
+
+The cache was initially unpopulated. Measurements included application processing and visualization generation but excluded browser rendering, network delays, and live model training.
+
+Live training execution time depends on experimental settings, hardware resources, and server workload.
+
+## Limitations
+
+- Satellite clients and communication conditions are simulated rather than derived from operational satellite networks.
+- Live training uses compact CNN architectures and a limited EuroSAT subset to accommodate available computing resources.
+- Cloud hosting resources restrict the scale and concurrency of training experiments.
+- Reported held-out accuracy represents validation performance rather than an independent final test result.
+- Recorded single-seed experiments do not establish statistically generalizable conclusions.
+- AI tutor availability depends on the external inference service and API usage limits.
+- Formal educational effectiveness has not been established through a controlled user study.
+
+## Future Work
+
+Potential improvements include:
+
+- Orbit-derived satellite contact windows
+- More realistic communication and hardware models
+- Larger training datasets and dedicated computing resources
+- Repeated experiments with uncertainty visualizations
+- Improved mobile layouts and visualization accessibility
+- Persistent experiment history
+- Formal usability and educational evaluation
+
+## Team Contributions
+
+### Miguel Ayala
+
+- Experimental backend development
+- Recorded EuroSAT parameter studies
+- Satellite-specific federated learning experiments
+- Live EuroSAT Lab implementation
+- Technical implementation and report assembly
+
+### Dara Franklin
+
+- Interactive educational modules
+- Learning objectives and educational progression
+- Knowledge checks and learning assessments
+- Educational evaluation and usage scenarios
+
+### Riley Erskine
+
+- Streamlit website interface development
+- Experimental results integration and interactive visualizations
+- AI tutor integration
+- Website deployment
+- Interface response-time testing
+- Final demonstration video coordination and editing
+
+## Acknowledgments and References
+
+This project uses the following datasets, frameworks, and research resources:
+
+- [EuroSAT Dataset](https://github.com/phelber/EuroSAT)
+- [PyTorch](https://pytorch.org/)
+- [Streamlit](https://streamlit.io/)
+- [Plotly](https://plotly.com/python/)
+- [NumPy](https://numpy.org/)
+- [Pandas](https://pandas.pydata.org/)
+- [Groq](https://groq.com/)
+- [Federated Averaging — McMahan et al., 2017](https://proceedings.mlr.press/v54/mcmahan17a.html)
+- [FedSpace: An Efficient Federated Learning Framework at Satellites and Ground Stations](https://arxiv.org/abs/2202.01267)
+- [Transformer Explainer](https://poloclub.github.io/transformer-explainer/)
+- [Diffusion Explainer](https://poloclub.github.io/diffusion-explainer/)
+
+SatFL Explorer was developed as a final course project for ECE 425/525 — Visual AI at the University of Arizona.
