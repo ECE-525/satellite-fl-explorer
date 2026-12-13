@@ -170,237 +170,8 @@ body.dev .dv{display:block}
 <button type="button" data-go="3" aria-selected="false"><b>Advanced</b><span>Evaluate &amp; Create</span><i id="lvd3"></i></button>
 <button type="button" data-go="0" aria-selected="false"><b>All</b><span>Show every level</span></button>
 </div>
-<div class="devbar"><label><input type="checkbox" id="dev"> Developer view</label><span class="cap" style="margin:0">Shows the code that runs each visualization, a PyTorch version that gives the same results, and the live values.</span></div>
-<section class="box sec obj" data-lv="1">
-<h2>Beginner goals</h2>
-<p class="cap" style="margin:0">The three levels follow Bloom’s Taxonomy. Read section 1 and the three rules for ending a round, then do the short activities at the end of this level.</p>
-<ul>
-<li><span class="bl">Remember</span><b>Define</b> contact window, revisit gap, offset and training time, and <b>recall</b> the order of events in one round for one satellite.</li>
-<li><span class="bl">Understand</span><b>Explain</b> why a satellite needs two contacts to take part in a round, and <b>contrast</b> the three rules for ending a round.</li>
-</ul>
-</section>
-<section class="box sec obj" data-lv="2">
-<h2>Intermediate goals</h2>
-<p class="cap" style="margin:0">Use the preconfigured timeline and training demo in sections 2 to 4. Each guided experiment asks for a prediction first, then takes the median over five contact patterns.</p>
-<ul>
-<li><span class="bl">Apply</span><b>Calculate</b> when a satellite receives the model and when its update comes back, and <b>predict</b> which rule or setting reaches 80% first before you <b>use</b> the demo to test it.</li>
-<li><span class="bl">Analyze</span><b>Break down</b> a loss of accuracy into its chain of causes: gap, rule, who is left out, and what data they hold.</li>
-</ul>
-</section>
-<section class="box sec obj" data-lv="3">
-<h2>Advanced goals</h2>
-<p class="cap" style="margin:0">Read the fixes and the limits of this demo, then build your own constellation and round rule. The studio takes the median over five contact patterns and judges every run against waiting for all.</p>
-<ul>
-<li><span class="bl">Create</span><b>Design</b> a constellation and a rule for ending rounds, and <b>write</b> your own rule in code, including its own weights for the average.</li>
-<li><span class="bl">Evaluate</span><b>Compare</b> your designs on accuracy, hours to 80%, the weakest class and the number of ground stations, then <b>justify</b> one with evidence.</li>
-</ul>
-</section>
-
-<nav class="nav" id="nav" aria-label="Module sections"></nav>
-
-<section class="box sec" id="s1" data-lv="1">
-<h2>1 What a round needs from the orbit</h2>
-<p class="cap" style="margin:0 0 8px">In Module 1 a round has three steps: the server sends the model, each satellite trains on its own images, and each satellite sends back its update. A phone does all three over wifi within minutes. A satellite can send or receive only during a <b>contact window</b>, the few minutes when it is high enough above the ground station’s horizon to hold a link (Module 2, section 2). Between windows it cannot hear the server or answer it, although it can keep training on board.</p>
-<p class="cap" style="margin:0 0 8px">That turns one round into a schedule. A satellite takes part in a round only if it has one contact to <em>receive</em> the model and a later contact to <em>return</em> the update. The first contact starts its training and the second ends it. In this module each satellite’s contacts come at regular intervals. Real passes are uneven, but they can be computed from the orbit ahead of time, which is the big difference from phones, whose availability is random (Module 2, section 5).</p>
-<div class="f">contacts of satellite k:        o_k,  o_k + g_k,  o_k + 2·g_k,  …
-receive time (model arrives):   r_k = first contact at or after t₀
-return time (update leaves):    u_k = first contact at or after r_k + τ
-averaging (who is included):    w_global ← Σ over included k of (n_k / n) · w_k</div>
-<p class="key"><b>Symbols.</b> <b>t₀</b>: the moment a round starts, which is when the server has finished the previous round and has a new model to send. Time is counted in hours from the start of the run. <b>g_k</b>: the <em>revisit gap</em>, the hours between satellite k’s contacts. <b>o_k</b>: the <em>offset</em>, the time of its first contact after the run starts. <b>τ</b>: <em>training time</em>, the hours satellite k needs on board to train after receiving the model. <b>n_k</b>: the number of images satellite k holds. <b>n</b>: the total number of images held by the satellites that are included. <b>Included</b>: the satellites whose update arrives in time under the rule that ends the round (section 2).</p>
-<p class="cap"><b>Why a gap sets a floor.</b> A round starts at t₀. The model reaches satellite k at its next contact, somewhere between 0 and g_k hours later. If τ is shorter than the gap, the update leaves at the contact after that, one gap later. So even when the server waits as long as needed, a satellite with a 24-hour gap needs between 24 and 48 hours to take part in one round, and a satellite with a 2-hour gap needs between 2 and 4. The two contacts are separate because the model and the update both have to fit inside a window, and the algorithm sends first and receives later (Module 1, section 2). Whether a model fits inside one window is the question of Module 2, Lab 4, and here it is assumed to fit.</p>
-</section>
-
-<section class="box sec" id="rules" data-lv="1">
-<h2>Three ways to end a round</h2>
-<p class="cap" style="margin:0 0 8px">The server has to decide when a round is over. The choice is a rule, and it decides which satellites count. These are the three rules this module compares; the Intermediate level lets you try each one on a constellation of 12 satellites.</p>
-<div class="loop l3">
-<div><b>Wait for all</b>The server closes the round when the last update has arrived, so every satellite is included every round. The model sees all the data. A round lasts as long as the slowest satellite needs, which is between one and two of that satellite’s gaps when its training fits inside one gap, so a few rarely seen satellites set the pace for everyone.</div>
-<div><b>Deadline D</b>The server closes the round D hours after it starts and averages the updates that have arrived by then. Rounds have a fixed, short length. A satellite whose receive and return contacts cannot both fit inside D is left out of every round, however many rounds are run, because its gap does not change.</div>
-<div><b>First n</b>The server closes the round when the n-th update arrives and drops the rest (the extra clients that Module 1, section 2, mentions). Rounds are as quick as the n-th quickest satellite. The same quick satellites win round after round, so the same ones tend to be left out each time.</div>
-</div>
-</section>
-
-<section class="box sec nw" id="bact" data-lv="1">
-<h2>Recall and explain: check the Beginner level</h2>
-<p class="cap" style="margin:0">Four short activities on section 1 and the three rules. Nothing is graded or saved.</p>
-<div class="act"><h3><span class="bl">Remember</span>Match each term to its meaning</h3><div id="bmatch"></div></div>
-<div class="act"><h3><span class="bl">Remember</span>Put one satellite’s part in a round in order</h3><div id="border"></div></div>
-<div class="act"><h3><span class="bl">Understand</span>Which rule does each statement describe?</h3><div id="bclass"></div></div>
-<div class="act"><h3><span class="bl">Understand</span>Explain it in your own words</h3><label for="bown" style="font-size:14px">A classmate asks: “Why can’t a satellite with a 24-hour revisit gap join a round that closes 12 hours after it starts?” Write two or three sentences, then compare.</label>
-<textarea id="bown" placeholder="Type your explanation here"></textarea>
-<div class="ctl"><button type="button" id="bshow">Compare with a model answer</button></div>
-<div id="bmodel" hidden>
-<p style="font-size:14px;margin:10px 0 4px"><b>A model answer.</b> To take part, a satellite needs two contacts inside the round: one to receive the model and a later one to send its update back. With a 24-hour gap, the contact after the one that delivers the model comes 24 hours later, so its update always arrives after a 12-hour round has closed. Because its gap does not change, it is left out of every round, not just some.</p>
-<p class="cap" style="margin:0">Check your version against it:</p>
-<div class="inl" style="flex-direction:column;align-items:flex-start">
-<label><input type="checkbox"> I said it needs one contact to receive the model and a later one to return the update.</label>
-<label><input type="checkbox"> I compared the gap (24 hours) with the length of the round (12 hours).</label>
-<label><input type="checkbox"> I said it is left out of every round, not just sometimes.</label>
-</div>
-</div>
-</div>
-</section>
-<p class="go" data-lv="1"><button type="button" class="p" data-go="2" data-jump>Continue to Intermediate: Apply &amp; Analyze →</button></p>
-
-<section class="box sec" id="s2" data-lv="2">
-<h2>2 One round, three ways to end it</h2>
-<p class="cap" style="margin:0 0 8px">The server has to decide when a round is over, and the rule it picks decides which satellites count: <b>wait for all</b> closes when the last update arrives, a <b>deadline D</b> closes D hours after the start, and <b>first n</b> closes when the n-th update arrives (the Beginner level describes each). Pick a rule and move the sliders.</p>
-<div class="ctl" role="group" aria-label="Rule for ending a round" style="margin:0 0 8px"><button type="button" id="pa" class="p">Wait for all</button><button type="button" id="pd">Deadline D</button><button type="button" id="pf">First n</button></div>
-<svg id="tl" style="max-width:720px" viewBox="0 0 560 402" role="img" aria-label="Contact times of 12 satellites and how one round plays out"></svg>
-<div class="lg" id="tll"></div>
-<div class="two" style="margin-top:8px">
-<div>
-<div class="sl v"><label for="g2">Revisit gap of the rarely seen group</label><input id="g2" type="range" min="6" max="48" step="1" value="24" data-k="grare"><output></output></div>
-<div class="sl v"><label for="t2">Training time τ</label><input id="t2" type="range" min="0.5" max="6" step="0.5" value="1" data-k="tau"><output></output></div>
-<div class="sl v"><label for="d2">Deadline D</label><input id="d2" type="range" min="4" max="48" step="1" value="12" data-k="D"><output></output></div>
-<div class="sl v"><label for="n2">First n of 12</label><input id="n2" type="range" min="3" max="12" step="1" value="9" data-k="nf"><output></output></div>
-</div>
-<div>
-<div class="stats"><div><b id="inc">–</b><span>satellites included, of 12</span></div><div><b id="rl">–</b><span>round length</span></div></div>
-<div class="lc" id="lcbox-m4tl">
-<p><span class="lk">Try</span>Switch between <b>Wait for all</b>, <b>Deadline D</b> and <b>First n</b>. With the deadline, drag <b>D</b> from 4 to 48 hours. Then raise the <b>Revisit gap of the rarely seen group</b> and press <b>New contact pattern</b>.</p>
-<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="lcw-m4tl"><span id="lc-m4tl"></span> <span id="left"></span></span></p>
-<p><span class="lk">Takeaway</span>The rule decides who counts. Waiting for all is slow because the round lasts as long as the slowest satellite’s gap. A deadline or first n is fast because it closes before the rarely seen satellites can report, and it leaves out the same satellites in every round.</p>
-</div>
-
-</div>
-</div>
-<p class="cap" style="margin-top:8px"><b>Reading the figure.</b> Each row is one satellite, in three groups by how often it passes the station: <em>often</em> (6 satellites, gaps near 2 hours), <em>sometimes</em> (3 satellites, gaps near 6 hours) and <em>rarely</em> (3 satellites, with the gap you set). Each satellite’s own gap is its group’s value times a random factor between 0.8 and 1.2, and its offset is random. Grey dots are contacts. The round starts at hour 0. The blue dot is when the model arrives at a satellite, and the green dot is when its update comes back. A red ring means the update would come back after the round has already ended, so that satellite is left out. The dashed line is when the server closes the round. <b>New contact pattern</b> draws new gaps and offsets. Training time τ only matters when it takes up a large part of the time the round allows. With the default 12-hour deadline, τ anywhere from 0.5 to 6 hours changes nothing, because every update still gets a contact in time. Shorten the deadline to about 4 to 6 hours and a τ of 2 to 4 hours starts to push even the often-seen satellites out of the round.</p>
-<div class="ctl"><button type="button" id="ncp">New contact pattern</button></div>
-<p class="cap est" style="margin:6px 0 8px;font-style:italic">Not exact: shown to illustrate a trend.</p>
-<div class="dv"><b>Developer view</b> <span class="cap">The contact pattern and how one round is planned under each rule.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def make_contacts(grare, cs, stations=1):
-    """Contact pattern cs: each gap is the group's gap times 0.8 to 1.2 (divided by the number of
-    ground stations), and each offset is random within one gap."""
-    r = rng(cs)
-    base = [GFREQ, GMED, grare]
-    g, o = [], []
-    for k in range(K):
-        gk = base[group(k)] * (0.8 + 0.4 * r()) / stations
-        ok = r() * gk
-        g.append(gk)
-        o.append(ok)
-    return {"g": g, "o": o}
-
-def first_at(g, o, x):
-    """The first contact at or after time x of a satellite with gap g and offset o."""
-    return o if x &lt;= o else o + math.ceil((x - o) / g) * g
-
-def round_plan(rule, c, t0, D, nf, tau):
-    """rule: "all", "dl" (deadline D) or "first" (first nf updates), or your own function, which gets
-    {t0, recv, ret, group, D, n, tau} and returns {"include": [...], "end": time, "weights": optional 12 numbers}."""
-    recv = [first_at(c["g"][k], c["o"][k], t0) for k in range(K)]
-    ret = [first_at(c["g"][k], c["o"][k], recv[k] + tau) for k in range(K)]
-    wt = None
-    if callable(rule):
-        dec = rule({"t0": t0, "recv": list(recv), "ret": list(ret), "group": [group(k) for k in range(K)], "D": D, "n": nf, "tau": tau})
-        end = dec["end"]
-        P = [k for k in range(K) if k in dec["include"] and ret[k] &lt;= end]   # an update counts only if it is back by the end
-        wt = dec.get("weights")
-    elif rule == "all":
-        end = max(ret)
-        P = list(range(K))
-    elif rule == "dl":
-        end = t0 + D
-        P = [k for k in range(K) if ret[k] &lt;= end]
-    else:
-        order = sorted(range(K), key=lambda k: (ret[k], k))
-        P = order[:nf]
-        end = ret[order[nf - 1]]
-    return {"recv": recv, "ret": ret, "P": P, "end": end, "wt": wt}</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-plan-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-plan-state"></pre></details></div>
-</section>
-
-<section class="box sec" id="s3" data-lv="2">
-<h2>3 Train through the contacts</h2>
-<p class="cap" style="margin:0 0 8px" id="cur"></p>
-<p class="cap" style="margin:0 0 8px">The same 12 satellites and contacts as section 2, now trained round after round from an untrained model, once with each rule. The curves are drawn against hours rather than rounds, because the clock is what contact windows change. Each satellite holds 50 images from the four classes of Module 3’s toy, and trains for E = 20 local steps with η = 0.5 each round, as in Module 3. The switch below decides whether a satellite’s data depends on how often it is seen. <b>On:</b> the six often-seen satellites hold classes A and B, the three sometimes-seen satellites hold class C, and the three rarely seen satellites hold class D. <b>Off:</b> every satellite holds a random mix of all four classes.</p>
-<div class="two">
-<div>
-<svg id="cv" viewBox="0 0 380 230" role="img" aria-label="Test accuracy against hours for three ways of ending a round"></svg>
-<div class="lg"><span><i style="background:var(--acc)"></i>Wait for all</span><span><i style="background:var(--c0)"></i>Deadline D</span><span><i style="background:var(--c3)"></i>First n</span></div>
-</div>
-<div>
-<div class="sl v"><label for="d3">Deadline D</label><input id="d3" type="range" min="4" max="48" step="1" value="12" data-k="D"><output></output></div>
-<div class="sl v"><label for="n3">First n of 12</label><input id="n3" type="range" min="3" max="12" step="1" value="9" data-k="nf"><output></output></div>
-<div class="sl v"><label for="y3">Run length (days)</label><input id="y3" type="range" min="2" max="21" step="1" value="14" data-k="days"><output></output></div>
-<div class="ctl" style="margin:10px 0 0"><label style="display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer"><input type="checkbox" id="tied" checked> Data depends on the orbit group</label></div>
-</div>
-</div>
-<div class="scroll"><table class="wrap" id="tb" style="margin-top:10px"></table></div>
-<div class="lc" id="lcbox-m4run">
-<p><span class="lk">Try</span>Compare the three curves and the table. With the switch on, drag <b>Deadline D</b> up to 36 and then 48 hours and watch class D. Then turn off <b>Data depends on the orbit group</b>.</p>
-<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="v3"></span></p>
-<p><span class="lk">Takeaway</span>Finishing more rounds is not the same as learning more. When the rarely seen satellites hold data nobody else has, a rule that leaves them out never learns it, however many rounds it completes. When the data does not depend on the orbit, the faster rules lose almost nothing.</p>
-</div>
-
-<p class="cap" style="margin-top:10px"><b>Accuracy of the final model on each class.</b> Same colours as the curves, one bar per rule.</p>
-<svg id="pc" style="max-width:480px" viewBox="0 0 380 130" role="img" aria-label="Per-class accuracy of the final global model for each rule"></svg>
-<div class="f">each included satellite k:   w_k ← train(w_global, own images)     (E = 20 steps, η = 0.5)
-average:                     w_global ← Σ (n_k / n) · w_k                (over included k)
-the round ends at:           all → the last u_k
-                             deadline → t₀ + D
-                             first n → the n-th smallest u_k
-the next round starts where this one ended.</div>
-<p class="key"><b>Symbols.</b> <b>D</b>: the deadline, in hours after a round starts. <b>n</b> (in “first n”): how many updates the server waits for, out of 12. <b>Run length</b>: how many days the clock runs; a round that would end after that is not counted. <b>Rounds finished</b>: rounds that closed before the run ended. This counts rounds, not learning: two rules can finish the same number of rounds and end at different accuracy, because each round averages only the satellites that were included (section 4). <b>Mean round length</b>: run time spent per finished round. <b>Hours to reach 80%</b>: the end time of the first round after which test accuracy is at least 80%. <b>Rounds joined</b>: for each group of satellites (often, sometimes or rarely seen), the average share of finished rounds in which one of its satellites was included. Test accuracy is measured on 1,000 fresh points, 250 per class, as in Module 3, where the best any classifier can do is about 87%.</p>
-<p class="cap"><b>Reading the numbers.</b> Every curve is computed live by the code on this page. With the default sliders (rarely seen gap 24 hours, τ = 1 hour, D = 12 hours, n = 9, 14 days) and the switch on, waiting for all reached 80% after a median of 45 hours across ten different contact patterns (36 to 53 hours) and ended at about 87%. The deadline rule ended at about 67 to 68% and never reached 80%, and neither did first n with n = 9 (about 67%). With n = 6 the model ended near 47%. With the switch off, every rule ended near 86%, and the early-closing rules got there much sooner, with medians of 12 hours for the deadline rule, 10 for n = 9 and 4 for n = 6, against 45 for waiting for all. With 1,000 test points an accuracy carries about ±1 point of sampling noise.</p>
-<p class="cap est" style="margin:2px 0 8px;font-style:italic">Not exact: shown to illustrate a trend.</p>
-<div class="dv"><b>Developer view</b> <span class="cap">Training round after round through the contacts, and the measures in the table.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def make_data(tied):
-    """50 images per satellite, and 1,000 test points (250 per class)."""
-    r = rng(31)
-    clients = []
-    for k in range(K):
-        pts = []
-        for _ in range(50):
-            c = sat_class(k) if tied else min(3, math.floor(r() * 4))
-            pts.append(point(c, r))
-        clients.append(as_xy(pts))
-    rt = rng(777)
-    return {"clients": clients, "test": as_xy([point(i % C, rt) for i in range(1000)])}
-
-def train(W0, data, E=NE, lr=LR):
-    """E passes of full-batch gradient descent on the cross-entropy loss, starting from the global weights."""
-    X, y = data
-    W = W0.clone().requires_grad_(True)
-    for _ in range(E):
-        grad, = torch.autograd.grad(F.cross_entropy(X @ W.T, y), W)
-        with torch.no_grad():
-            W -= lr * grad
-    return W.detach()
-
-def run_policy(rule, tied=True, grare=24, tau=1.0, D=12, nf=9, H=14 * 24, cs=21, stations=1):
-    """Train round after round until the clock passes H hours. Each round averages the included
-    satellites, weighted by their share of the included images (or by the rule's own weights)."""
-    d = make_data(tied)
-    c = make_contacts(grare, cs, stations)
-    W = torch.zeros(C, 3)
-    t0, pts, parts, lens = 0.0, [(0.0, accuracy(W, d["test"]))], [], []
-    while True:
-        p = round_plan(rule, c, t0, D, nf, tau)
-        if p["end"] &gt; H or len(parts) &gt;= 5000:
-            break
-        size = (lambda k: p["wt"][k]) if p["wt"] else (lambda k: len(d["clients"][k][1]))
-        n = 0.0
-        for k in p["P"]:
-            n += size(k)
-        if p["P"] and n &gt; 0:
-            W = sum(size(k) / n * train(W, d["clients"][k]) for k in p["P"])
-        parts.append(p["P"])
-        lens.append(p["end"] - t0)
-        pts.append((p["end"], accuracy(W, d["test"])))
-        t0 = p["end"]
-    return {"pts": pts, "parts": parts, "lens": lens, "W": W, "rounds": len(parts), "test": d["test"]}
-
-def hours_to(res, thr):
-    """Hours until test accuracy first reaches thr (None if never)."""
-    return next((t for t, a in res["pts"] if a &gt;= thr), None)
-
-def share(res):
-    """For each orbit group, the average share of finished rounds that included one of its satellites."""
-    g, n = [0.0, 0.0, 0.0], [0, 0, 0]
-    for k in range(K):
-        cnt = sum(1 for P in res["parts"] if k in P)
-        g[group(k)] += cnt / res["rounds"] if res["rounds"] else 0
-        n[group(k)] += 1
-    return [v / m for v, m in zip(g, n)]</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-run-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-run-state"></pre></details><details><summary>Complete PyTorch file for this module: save it as module4_pytorch.py and run it</summary><pre>"""Module 4 (intermittent contact) in PyTorch: the same contact patterns, the same round rules
+<div class="devbar"><label><input type="checkbox" id="dev"> Developer view</label><span class="cap" style="margin:0">Shows PyTorch code that gives the same results as each visualization, and the live values.</span></div>
+<div class="dv"><b>Developer view</b> <span class="cap">The whole module as one PyTorch file. Running it prints the same numbers as the visualizations on this page.</span><details><summary>Complete PyTorch file for this module: save it as module4_pytorch.py and run it</summary><pre>"""Module 4 (intermittent contact) in PyTorch: the same contact patterns, the same round rules
 and the same results as the visualizations on the Module 4 page.
 
 Run it with:  python module4_pytorch.py
@@ -512,7 +283,7 @@ def round_plan(rule, c, t0, D, nf, tau):
     return {"recv": recv, "ret": ret, "P": P, "end": end, "wt": wt}
 
 
-# --- model and training (the toy of Module 3) ---
+# --- model and training (the classifier of Module 3) ---
 def accuracy(W, data):
     X, y = data
     return (torch.argmax(X @ W.T, dim=1) == y).double().mean().item()
@@ -637,6 +408,236 @@ if __name__ == "__main__":
         r = run_design(base, rule)
         print("Studio,", name, "| hours to 80%:", r["hours80_median"], "| class D", pct(r["class_medians"][3]))
 </pre></details></div>
+<section class="box sec obj" data-lv="1">
+<h2>Beginner goals</h2>
+<p class="cap" style="margin:0">The three levels follow Bloom’s Taxonomy. Read section 1 and the three rules for ending a round, then do the short activities at the end of this level.</p>
+<ul>
+<li><span class="bl">Remember</span><b>Define</b> contact window, revisit gap, offset and training time, and <b>recall</b> the order of events in one round for one satellite.</li>
+<li><span class="bl">Understand</span><b>Explain</b> why a satellite needs two contacts to take part in a round, and <b>contrast</b> the three rules for ending a round.</li>
+</ul>
+</section>
+<section class="box sec obj" data-lv="2">
+<h2>Intermediate goals</h2>
+<p class="cap" style="margin:0">Use the preconfigured timeline and training demo in sections 2 to 4. Each guided experiment asks for a prediction first, then takes the median over five contact patterns.</p>
+<ul>
+<li><span class="bl">Apply</span><b>Calculate</b> when a satellite receives the model and when its update comes back, and <b>predict</b> which rule or setting reaches 80% first before you <b>use</b> the demo to test it.</li>
+<li><span class="bl">Analyze</span><b>Break down</b> a loss of accuracy into its chain of causes: gap, rule, who is left out, and what data they hold.</li>
+</ul>
+</section>
+<section class="box sec obj" data-lv="3">
+<h2>Advanced goals</h2>
+<p class="cap" style="margin:0">Read the fixes and the limits of this demo, then build your own constellation and round rule. The studio takes the median over five contact patterns and judges every run against waiting for all.</p>
+<ul>
+<li><span class="bl">Create</span><b>Design</b> a constellation and a rule for ending rounds, and <b>write</b> your own rule in code, including its own weights for the average.</li>
+<li><span class="bl">Evaluate</span><b>Compare</b> your designs on accuracy, hours to 80%, the weakest class and the number of ground stations, then <b>justify</b> one with evidence.</li>
+</ul>
+</section>
+
+<nav class="nav" id="nav" aria-label="Module sections"></nav>
+
+<section class="box sec" id="s1" data-lv="1">
+<h2>1 What a round needs from the orbit</h2>
+<p class="cap" style="margin:0 0 8px">In Module 1 a round has three steps: the server sends the model, each satellite trains on its own images, and each satellite sends back its update. A phone does all three over Wi-Fi within minutes. A satellite can send or receive only during a <b>contact window</b>, the few minutes when it is high enough above the ground station’s horizon to hold a link (Module 2, section 2). Between windows it cannot hear the server or answer it, although it can keep training on board.</p>
+<p class="cap" style="margin:0 0 8px">That turns one round into a schedule. A satellite takes part in a round only if it has one contact to <em>receive</em> the model and a later contact to <em>return</em> the update. The first contact starts its training and the second ends it. In this module each satellite’s contacts come at regular intervals. Real passes are uneven, but they can be computed from the orbit ahead of time, which is the main difference from phones, whose availability is random (Module 2, section 5).</p>
+<div class="f">contacts of satellite k:        o_k,  o_k + g_k,  o_k + 2·g_k,  …
+receive time (model arrives):   r_k = first contact at or after t₀
+return time (update leaves):    u_k = first contact at or after r_k + τ
+averaging (who is included):    w_global ← Σ over included k of (n_k / n) · w_k</div>
+<p class="key"><b>Symbols.</b> <b>t₀</b>: the moment a round starts, which is when the server has finished the previous round and has a new model to send. Time is counted in hours from the start of the run. <b>g_k</b>: the <em>revisit gap</em>, the hours between satellite k’s contacts. <b>o_k</b>: the <em>offset</em>, the time of its first contact after the run starts. <b>τ</b>: <em>training time</em>, the hours satellite k needs on board to train after receiving the model. <b>n_k</b>: the number of images satellite k holds. <b>n</b>: the total number of images held by the satellites that are included. <b>Included</b>: the satellites whose update arrives in time under the rule that ends the round (section 2).</p>
+<p class="cap"><b>Why a gap sets a floor.</b> A round starts at t₀. The model reaches satellite k at its next contact, somewhere between 0 and g_k hours later. If τ is shorter than the gap, the update leaves at the contact after that, one gap later. So even when the server waits as long as needed, a satellite with a 24-hour gap needs between 24 and 48 hours to take part in one round, and a satellite with a 2-hour gap needs between 2 and 4. The two contacts are separate because the model and the update both have to fit inside a window, and the algorithm sends first and receives later (Module 1, section 2). Whether a model fits inside one window is the question of Module 2, Lab 4, and here it is assumed to fit.</p>
+</section>
+
+<section class="box sec" id="rules" data-lv="1">
+<h2>Three ways to end a round</h2>
+<p class="cap" style="margin:0 0 8px">The server has to decide when a round is over. The choice is a rule, and it decides which satellites count. These are the three rules this module compares; the Intermediate level lets you try each one on a constellation of 12 satellites.</p>
+<div class="loop l3">
+<div><b>Wait for all</b>The server closes the round when the last update has arrived, so every satellite is included every round. The model sees all the data. A round lasts as long as the slowest satellite needs, which is between one and two of that satellite’s gaps when its training fits inside one gap, so a few rarely seen satellites set the pace for everyone.</div>
+<div><b>Deadline D</b>The server closes the round D hours after it starts and averages the updates that have arrived by then. Rounds have a fixed, short length. A satellite whose receive and return contacts cannot both fit inside D is left out of every round, however many rounds are run, because its gap does not change.</div>
+<div><b>First n</b>The server closes the round when the n-th update arrives and drops the rest (the extra clients that Module 1, section 2, mentions). Rounds are as quick as the n-th quickest satellite. The same quick satellites win round after round, so the same ones tend to be left out each time.</div>
+</div>
+</section>
+
+<section class="box sec nw" id="bact" data-lv="1">
+<h2>Recall and explain: check the Beginner level</h2>
+<p class="cap" style="margin:0">Four short activities on section 1 and the three rules. Nothing is graded or saved.</p>
+<div class="act"><h3><span class="bl">Remember</span>Match each term to its meaning</h3><div id="bmatch"></div></div>
+<div class="act"><h3><span class="bl">Remember</span>Put one satellite’s part in a round in order</h3><div id="border"></div></div>
+<div class="act"><h3><span class="bl">Understand</span>Which rule does each statement describe?</h3><div id="bclass"></div></div>
+<div class="act"><h3><span class="bl">Understand</span>Explain it in your own words</h3><label for="bown" style="font-size:14px">A classmate asks: “Why can’t a satellite with a 24-hour revisit gap join a round that closes 12 hours after it starts?” Write two or three sentences, then compare.</label>
+<textarea id="bown" placeholder="Type your explanation here"></textarea>
+<div class="ctl"><button type="button" id="bshow">Compare with a model answer</button></div>
+<div id="bmodel" hidden>
+<p style="font-size:14px;margin:10px 0 4px"><b>A model answer.</b> To take part, a satellite needs two contacts inside the round: one to receive the model and a later one to send its update back. With a 24-hour gap, the contact after the one that delivers the model comes 24 hours later, so its update always arrives after a 12-hour round has closed. Because its gap does not change, it is left out of every round, not just some.</p>
+<p class="cap" style="margin:0">Check your version against it:</p>
+<div class="inl" style="flex-direction:column;align-items:flex-start">
+<label><input type="checkbox"> I said it needs one contact to receive the model and a later one to return the update.</label>
+<label><input type="checkbox"> I compared the gap (24 hours) with the length of the round (12 hours).</label>
+<label><input type="checkbox"> I said it is left out of every round, not just sometimes.</label>
+</div>
+</div>
+</div>
+</section>
+<p class="go" data-lv="1"><button type="button" class="p" data-go="2" data-jump>Continue to Intermediate: Apply &amp; Analyze →</button></p>
+
+<section class="box sec" id="s2" data-lv="2">
+<h2>2 One round, three ways to end it</h2>
+<p class="cap" style="margin:0 0 8px">The server has to decide when a round is over, and the rule it picks decides which satellites count: <b>wait for all</b> closes when the last update arrives, a <b>deadline D</b> closes D hours after the start, and <b>first n</b> closes when the n-th update arrives (the Beginner level describes each). Pick a rule and move the sliders.</p>
+<div class="ctl" role="group" aria-label="Rule for ending a round" style="margin:0 0 8px"><button type="button" id="pa" class="p">Wait for all</button><button type="button" id="pd">Deadline D</button><button type="button" id="pf">First n</button></div>
+<svg id="tl" style="max-width:720px" viewBox="0 0 560 402" role="img" aria-label="Contact times of 12 satellites and how one round plays out"></svg>
+<div class="lg" id="tll"></div>
+<div class="two" style="margin-top:8px">
+<div>
+<div class="sl v"><label for="g2">Revisit gap of the rarely seen group</label><input id="g2" type="range" min="6" max="48" step="1" value="24" data-k="grare"><output></output></div>
+<div class="sl v"><label for="t2">Training time τ</label><input id="t2" type="range" min="0.5" max="6" step="0.5" value="1" data-k="tau"><output></output></div>
+<div class="sl v"><label for="d2">Deadline D</label><input id="d2" type="range" min="4" max="48" step="1" value="12" data-k="D"><output></output></div>
+<div class="sl v"><label for="n2">First n of 12</label><input id="n2" type="range" min="3" max="12" step="1" value="9" data-k="nf"><output></output></div>
+</div>
+<div>
+<div class="stats"><div><b id="inc">–</b><span>satellites included, of 12</span></div><div><b id="rl">–</b><span>round length</span></div></div>
+<div class="lc" id="lcbox-m4tl">
+<p><span class="lk">Try</span>Switch between <b>Wait for all</b>, <b>Deadline D</b> and <b>First n</b>. With the deadline, drag <b>D</b> from 4 to 48 hours. Then raise the <b>Revisit gap of the rarely seen group</b> and press <b>New contact pattern</b>.</p>
+<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="lcw-m4tl"><span id="lc-m4tl"></span> <span id="left"></span></span></p>
+<p><span class="lk">Takeaway</span>The rule decides who counts. Waiting for all is slow because the round lasts as long as the slowest satellite’s gap. A deadline or first n is fast because it closes before the rarely seen satellites can report, and it leaves out the same satellites in every round.</p>
+</div>
+
+</div>
+</div>
+<p class="cap" style="margin-top:8px"><b>Reading the figure.</b> Each row is one satellite, in three groups by how often it passes the station: <em>often</em> (6 satellites, gaps near 2 hours), <em>sometimes</em> (3 satellites, gaps near 6 hours) and <em>rarely</em> (3 satellites, with the gap you set). Each satellite’s own gap is its group’s value times a random factor between 0.8 and 1.2, and its offset is random. Gray dots are contacts. The round starts at hour 0. The blue dot is when the model arrives at a satellite, and the green dot is when its update comes back. A red ring means the update would come back after the round has already ended, so that satellite is left out. The dashed line is when the server closes the round. <b>New contact pattern</b> draws new gaps and offsets. Training time τ only matters when it takes up a large part of the time the round allows. With the default 12-hour deadline, τ anywhere from 0.5 to 6 hours changes nothing, because every update still gets a contact in time. Shorten the deadline to about 4 to 6 hours and a τ of 2 to 4 hours starts to push even the often-seen satellites out of the round.</p>
+<div class="ctl"><button type="button" id="ncp">New contact pattern</button></div>
+<p class="cap est" style="margin:6px 0 8px;font-style:italic">Not exact: shown to illustrate a trend.</p>
+<div class="dv"><b>Developer view</b> <span class="cap">The contact pattern and how one round is planned under each rule.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def make_contacts(grare, cs, stations=1):
+    """Contact pattern cs: each gap is the group's gap times 0.8 to 1.2 (divided by the number of
+    ground stations), and each offset is random within one gap."""
+    r = rng(cs)
+    base = [GFREQ, GMED, grare]
+    g, o = [], []
+    for k in range(K):
+        gk = base[group(k)] * (0.8 + 0.4 * r()) / stations
+        ok = r() * gk
+        g.append(gk)
+        o.append(ok)
+    return {"g": g, "o": o}
+
+def first_at(g, o, x):
+    """The first contact at or after time x of a satellite with gap g and offset o."""
+    return o if x &lt;= o else o + math.ceil((x - o) / g) * g
+
+def round_plan(rule, c, t0, D, nf, tau):
+    """rule: "all", "dl" (deadline D) or "first" (first nf updates), or your own function, which gets
+    {t0, recv, ret, group, D, n, tau} and returns {"include": [...], "end": time, "weights": optional 12 numbers}."""
+    recv = [first_at(c["g"][k], c["o"][k], t0) for k in range(K)]
+    ret = [first_at(c["g"][k], c["o"][k], recv[k] + tau) for k in range(K)]
+    wt = None
+    if callable(rule):
+        dec = rule({"t0": t0, "recv": list(recv), "ret": list(ret), "group": [group(k) for k in range(K)], "D": D, "n": nf, "tau": tau})
+        end = dec["end"]
+        P = [k for k in range(K) if k in dec["include"] and ret[k] &lt;= end]   # an update counts only if it is back by the end
+        wt = dec.get("weights")
+    elif rule == "all":
+        end = max(ret)
+        P = list(range(K))
+    elif rule == "dl":
+        end = t0 + D
+        P = [k for k in range(K) if ret[k] &lt;= end]
+    else:
+        order = sorted(range(K), key=lambda k: (ret[k], k))
+        P = order[:nf]
+        end = ret[order[nf - 1]]
+    return {"recv": recv, "ret": ret, "P": P, "end": end, "wt": wt}</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-plan-state"></pre></details></div>
+</section>
+
+<section class="box sec" id="s3" data-lv="2">
+<h2>3 Train through the contacts</h2>
+<p class="cap" style="margin:0 0 8px" id="cur"></p>
+<p class="cap" style="margin:0 0 8px">The same 12 satellites and contacts as section 2, now trained round after round from an untrained model, once with each rule. The curves are drawn against hours rather than rounds, because the clock is what contact windows change. Each satellite holds 50 images from the four classes of Module 3’s classification problem, and trains for E = 20 local steps with η = 0.5 each round, as in Module 3. The switch below decides whether a satellite’s data depends on how often it is seen. <b>On:</b> the six often-seen satellites hold classes A and B, the three sometimes-seen satellites hold class C, and the three rarely seen satellites hold class D. <b>Off:</b> every satellite holds a random mix of all four classes.</p>
+<div class="two">
+<div>
+<svg id="cv" viewBox="0 0 380 230" role="img" aria-label="Test accuracy against hours for three ways of ending a round"></svg>
+<div class="lg"><span><i style="background:var(--acc)"></i>Wait for all</span><span><i style="background:var(--c0)"></i>Deadline D</span><span><i style="background:var(--c3)"></i>First n</span></div>
+</div>
+<div>
+<div class="sl v"><label for="d3">Deadline D</label><input id="d3" type="range" min="4" max="48" step="1" value="12" data-k="D"><output></output></div>
+<div class="sl v"><label for="n3">First n of 12</label><input id="n3" type="range" min="3" max="12" step="1" value="9" data-k="nf"><output></output></div>
+<div class="sl v"><label for="y3">Run length (days)</label><input id="y3" type="range" min="2" max="21" step="1" value="14" data-k="days"><output></output></div>
+<div class="ctl" style="margin:10px 0 0"><label style="display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer"><input type="checkbox" id="tied" checked> Data depends on the orbit group</label></div>
+</div>
+</div>
+<div class="scroll"><table class="wrap" id="tb" style="margin-top:10px"></table></div>
+<div class="lc" id="lcbox-m4run">
+<p><span class="lk">Try</span>Compare the three curves and the table. With the switch on, drag <b>Deadline D</b> up to 36 and then 48 hours and watch class D. Then turn off <b>Data depends on the orbit group</b>.</p>
+<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="v3"></span></p>
+<p><span class="lk">Takeaway</span>Finishing more rounds is not the same as learning more. When the rarely seen satellites hold data nobody else has, a rule that leaves them out never learns it, however many rounds it completes. When the data does not depend on the orbit, the faster rules lose almost nothing.</p>
+</div>
+
+<p class="cap" style="margin-top:10px"><b>Accuracy of the final model on each class.</b> Same colors as the curves, one bar per rule.</p>
+<svg id="pc" style="max-width:480px" viewBox="0 0 380 130" role="img" aria-label="Per-class accuracy of the final global model for each rule"></svg>
+<div class="f">each included satellite k:   w_k ← train(w_global, own images)     (E = 20 steps, η = 0.5)
+average:                     w_global ← Σ (n_k / n) · w_k                (over included k)
+the round ends at:           all → the last u_k
+                             deadline → t₀ + D
+                             first n → the n-th smallest u_k
+the next round starts where this one ended.</div>
+<p class="key"><b>Symbols.</b> <b>D</b>: the deadline, in hours after a round starts. <b>n</b> (in “first n”): how many updates the server waits for, out of 12. <b>Run length</b>: how many days the clock runs; a round that would end after that is not counted. <b>Rounds finished</b>: rounds that closed before the run ended. This counts rounds, not learning: two rules can finish the same number of rounds and end at different accuracy, because each round averages only the satellites that were included (section 4). <b>Mean round length</b>: run time spent per finished round. <b>Hours to reach 80%</b>: the end time of the first round after which test accuracy is at least 80%. <b>Rounds joined</b>: for each group of satellites (often, sometimes or rarely seen), the average share of finished rounds in which one of its satellites was included. Test accuracy is measured on 1,000 fresh points, 250 per class, as in Module 3, where the best any classifier can do is about 87%.</p>
+<p class="cap"><b>Reading the numbers.</b> Every curve is computed live by the code on this page. With the default sliders (rarely seen gap 24 hours, τ = 1 hour, D = 12 hours, n = 9, 14 days) and the switch on, waiting for all reached 80% after a median of 45 hours across ten different contact patterns (36 to 53 hours) and ended at about 87%. The deadline rule ended at about 67 to 68% and never reached 80%, and neither did first n with n = 9 (about 67%). With n = 6 the model ended near 47%. With the switch off, every rule ended near 86%, and the early-closing rules got there much sooner, with medians of 12 hours for the deadline rule, 10 for n = 9 and 4 for n = 6, against 45 for waiting for all. With 1,000 test points an accuracy carries about ±1 point of sampling noise.</p>
+<p class="cap est" style="margin:2px 0 8px;font-style:italic">Not exact: shown to illustrate a trend.</p>
+<div class="dv"><b>Developer view</b> <span class="cap">Training round after round through the contacts, and the measures in the table.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def make_data(tied):
+    """50 images per satellite, and 1,000 test points (250 per class)."""
+    r = rng(31)
+    clients = []
+    for k in range(K):
+        pts = []
+        for _ in range(50):
+            c = sat_class(k) if tied else min(3, math.floor(r() * 4))
+            pts.append(point(c, r))
+        clients.append(as_xy(pts))
+    rt = rng(777)
+    return {"clients": clients, "test": as_xy([point(i % C, rt) for i in range(1000)])}
+
+def train(W0, data, E=NE, lr=LR):
+    """E passes of full-batch gradient descent on the cross-entropy loss, starting from the global weights."""
+    X, y = data
+    W = W0.clone().requires_grad_(True)
+    for _ in range(E):
+        grad, = torch.autograd.grad(F.cross_entropy(X @ W.T, y), W)
+        with torch.no_grad():
+            W -= lr * grad
+    return W.detach()
+
+def run_policy(rule, tied=True, grare=24, tau=1.0, D=12, nf=9, H=14 * 24, cs=21, stations=1):
+    """Train round after round until the clock passes H hours. Each round averages the included
+    satellites, weighted by their share of the included images (or by the rule's own weights)."""
+    d = make_data(tied)
+    c = make_contacts(grare, cs, stations)
+    W = torch.zeros(C, 3)
+    t0, pts, parts, lens = 0.0, [(0.0, accuracy(W, d["test"]))], [], []
+    while True:
+        p = round_plan(rule, c, t0, D, nf, tau)
+        if p["end"] &gt; H or len(parts) &gt;= 5000:
+            break
+        size = (lambda k: p["wt"][k]) if p["wt"] else (lambda k: len(d["clients"][k][1]))
+        n = 0.0
+        for k in p["P"]:
+            n += size(k)
+        if p["P"] and n &gt; 0:
+            W = sum(size(k) / n * train(W, d["clients"][k]) for k in p["P"])
+        parts.append(p["P"])
+        lens.append(p["end"] - t0)
+        pts.append((p["end"], accuracy(W, d["test"])))
+        t0 = p["end"]
+    return {"pts": pts, "parts": parts, "lens": lens, "W": W, "rounds": len(parts), "test": d["test"]}
+
+def hours_to(res, thr):
+    """Hours until test accuracy first reaches thr (None if never)."""
+    return next((t for t, a in res["pts"] if a &gt;= thr), None)
+
+def share(res):
+    """For each orbit group, the average share of finished rounds that included one of its satellites."""
+    g, n = [0.0, 0.0, 0.0], [0, 0, 0]
+    for k in range(K):
+        cnt = sum(1 for P in res["parts"] if k in P)
+        g[group(k)] += cnt / res["rounds"] if res["rounds"] else 0
+        n[group(k)] += 1
+    return [v / m for v, m in zip(g, n)]</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-run-state"></pre></details></div>
 </section>
 
 <section class="box sec" id="s4" data-lv="2">
@@ -647,7 +648,7 @@ if __name__ == "__main__":
 <div><b>The effect depends on the data</b>With the switch off, every satellite holds the same kind of images, so any included group teaches the model the same thing and leaving some out costs very little. With the switch on, class D lives only on the rarely seen satellites. If they never join, the model never sees class D, and its accuracy on that class falls to near zero in the bars above.</div>
 <div><b>Speed, coverage, accuracy</b>Waiting for all gives coverage at the cost of time. A deadline or a small n gives time at the cost of coverage. Whether the cost shows up as lost accuracy depends on whether orbit and data are linked, which is the same question as Module 3 asked of label skew.</div>
 </div>
-<p class="cap" style="margin-top:8px"><b>Rounds are not the same as learning.</b> Two rules can finish the same number of rounds and still end at different accuracy, because each round teaches only what the included satellites hold. A deadline that lets some of the rarely seen satellites in on some rounds and not others teaches class D strongly in one round and weakly in the next, so the final accuracy depends on which kind of round came last. A round with none of them can also undo earlier teaching. In a separate test where all 12 satellites joined the first three rounds and the rarely seen ones were left out afterwards, accuracy on class D fell from about 88% to 49%, 20%, 6% and then 0% over the next four rounds. The satellites that did join never held a D image, so each round of training pushed the model’s score for D down.</p>
+<p class="cap" style="margin-top:8px"><b>Rounds are not the same as learning.</b> Two rules can finish the same number of rounds and still end at different accuracy, because each round teaches only what the included satellites hold. A deadline that lets some of the rarely seen satellites in on some rounds and not others teaches class D strongly in one round and weakly in the next, so the final accuracy depends on which kind of round came last. A round with none of them can also undo earlier teaching. In a separate test where all 12 satellites joined the first three rounds and the rarely seen ones were left out afterward, accuracy on class D fell from about 87% to 49%, 20%, 6% and then 0% over the next four rounds. The satellites that did join never held a D image, so each round of training pushed the model’s score for D down.</p>
 <p class="cap est" style="margin:2px 0 8px;font-style:italic">Not exact: shown to illustrate a trend.</p>
 <p class="cap" style="margin-top:8px"><b>What the switch does and does not claim.</b> It shows both possible worlds side by side. In a real constellation, how strongly data depends on contact frequency is not known from this demo. A satellite that rarely passes one station may fly over very different ground, or it may not. The point is the mechanism: if the two are linked, early rounds will be biased, and if they are not, they will not.</p>
 </section>
@@ -700,7 +701,7 @@ EXPERIMENTS = {
     "stations": [("dl", dict(stations=s)) for s in (1, 2, 3)],
 
 def experiment(key):
-    return [over_patterns(rule, **setting) for rule, setting in EXPERIMENTS[key]]</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-lab-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab-state"></pre></details></div>
+    return [over_patterns(rule, **setting) for rule, setting in EXPERIMENTS[key]]</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab-state"></pre></details></div>
 </section>
 <p class="go" data-lv="2"><button type="button" class="p" data-go="3" data-jump>Continue to Advanced: Evaluate &amp; Create →</button></p>
 
@@ -726,7 +727,7 @@ def experiment(key):
 <li>There is one ground station and no link failures. Packet loss would delay some updates (Module 2, Lab 3), and more stations would shorten the gaps.</li>
 <li>The group gaps (about 2, 6 and a gap you set) and the group sizes are illustrative. They are not measurements of any constellation.</li>
 <li>Training time τ is the same for every satellite. Satellites that train at different speeds are Module 6.</li>
-<li>The learning problem is the small linear toy of Module 3. The size of the accuracy loss in section 3 comes from that toy and from the way classes are assigned to groups; the direction (speed against coverage) does not.</li>
+<li>The learning problem is the small linear classifier of Module 3. The size of the accuracy loss in section 3 comes from that classifier and from the way classes are assigned to groups; the direction (speed against coverage) does not.</li>
 <li>The averaging is plain FedAvg. Updates that arrive late and are still used are Module 5.</li>
 </ul>
 </section>
@@ -765,7 +766,7 @@ def experiment(key):
 </div>
 <div class="scroll" style="margin-top:10px"><table class="wrap" id="sttbl"></table></div>
 <p style="font-size:14px;margin:10px 0 0" id="stbest" role="status"></p>
-<p class="cap est" style="margin:6px 0 0;font-style:italic">Not exact: medians over 5 random contact patterns on a toy problem. The chart shows pattern 1.</p>
+<p class="cap est" style="margin:6px 0 0;font-style:italic">Not exact: medians over 5 random contact patterns on a simplified problem. The chart shows pattern 1.</p>
 <div class="act"><h3><span class="bl">Evaluate</span>Justify your choice</h3>
 <p class="cap" style="margin:0">Pick the design you would recommend and defend it. Nothing is saved; use the button to collect your table and reasoning as text you can copy.</p>
 <label for="stW1" style="font-size:14px;display:block;margin-top:8px"><b>Claim.</b> Which design would you choose for this goal?</label><textarea id="stW1"></textarea>
@@ -814,7 +815,7 @@ def cover_balanced(r):
     shares = [0.5, 0.25, 0.25]
     count = [sum(1 for i in range(K) if r["ret"][i] &lt;= end and r["group"][i] == g) for g in range(3)]
     weights = [shares[r["group"][i]] / count[r["group"][i]] if r["ret"][i] &lt;= end else 0.0 for i in range(K)]
-    return {"include": list(range(K)), "end": end, "weights": weights}</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-st-code"></pre></details><details><summary>Rule used by the latest run</summary><pre id="dv-st-rule"></pre></details><details><summary>Live values of the latest run</summary><pre id="dv-st-state"></pre></details></div>
+    return {"include": list(range(K)), "end": end, "weights": weights}</pre></details><details><summary>Rule used by the latest run</summary><pre id="dv-st-rule"></pre></details><details><summary>Live values of the latest run</summary><pre id="dv-st-state"></pre></details></div>
 </section>
 
 <section class="box sec" id="keypoints">
@@ -824,7 +825,7 @@ def cover_balanced(r):
 <li>The server must pick a rule for ending a round: wait for all, close at a deadline, or close after the first n updates. The rule decides which satellites count.</li>
 <li>Rules that close early make rounds quicker but leave out the satellites with long gaps, the same ones every time.</li>
 <li>Leaving satellites out costs accuracy only when they hold data the others lack. Then the model never learns it, as class D in the demo.</li>
-<li>Contacts can be computed from orbits, so servers can plan, select for coverage, overlap contacts, relay through neighbours, or add stations. Each has a cost.</li>
+<li>Contacts can be computed from orbits, so servers can plan, select for coverage, overlap contacts, relay through neighbors, or add stations. Each has a cost.</li>
 </ul>
 </section>
 
@@ -1045,7 +1046,7 @@ function dot(col) { return '<span class="dot" style="background:' + cv(col) + '"
 
 /* ---------- developer view ---------- */
 function srcOf() { return Array.prototype.map.call(arguments, function (f) { return f.toString(); }).join('\n\n'); }
-function show(id, obj) { var e = $(id); if (e) e.textContent = typeof obj === 'string' ? obj : JSON.stringify(r3all(obj), null, 2); }
+function show(id, obj) { var e = $(id); if (e) { e.__raw = typeof obj === 'string' ? null : obj; e.textContent = typeof obj === 'string' ? obj : JSON.stringify(r3all(obj), null, 2); } }
 function initDev(code) {                                   // code: { key: [functions shown for that panel] }
   var k; for (k in code) show('dv-' + k + '-code', srcOf.apply(null, code[k]));
   $('dev').onchange = function () { document.body.classList.toggle('dev', this.checked); };
@@ -1479,7 +1480,7 @@ function m4Studio() {
   [['stG', 'stGo', function (x) { return x + ' h'; }], ['stT', 'stTo', function (x) { return x.toFixed(1) + ' h'; }], ['stSt', 'stSto', function (x) { return x; }],
    ['stY', 'stYo', function (x) { return x + ' d'; }], ['stD', 'stDo', function (x) { return x + ' h'; }], ['stN', 'stNo', function (x) { return x; }]]
     .forEach(function (a) { $(a[0]).oninput = function () { $(a[1]).textContent = a[2](+this.value); }; });
-  var bi = 'Built-in rule: see roundPlan in the JavaScript above, branch ';
+  var bi = 'Built-in rule: see round_plan in the PyTorch file at the top of the page, branch ';
   initStudio({
     read: m4Read, baseline: M4BASE, baseName: 'Baseline (wait for all)', baseRule: 'all',
     run: function (d, rule) { return m4RunDesign(d, rule.fn); },
@@ -1631,7 +1632,8 @@ initM4();
 
 (function(){
 function el(i){return document.getElementById(i)}
-function J(i){var e=el(i);if(!e)return null;try{return JSON.parse(e.textContent)}catch(x){return null}}
+function RAW(o){if(typeof o==='number')return isFinite(o)?o:String(o);if(Array.isArray(o)||(o&&o.buffer))return Array.prototype.map.call(o,RAW);if(o&&typeof o==='object'){var out={},k;for(k in o)out[k]=RAW(o[k]);return out}return o}
+function J(i){var e=el(i);if(!e)return null;if(e.__raw){try{return JSON.parse(JSON.stringify(RAW(e.__raw)))}catch(x){}}try{return JSON.parse(e.textContent)}catch(x){return null}}
 function LC(out,watch,fn){var o=el(out);if(!o)return;var last=null,pend=false;
 function run(){pend=false;var h=null;try{h=fn()}catch(x){h=null}if(h!=null&&h!==last){last=h;o.innerHTML=h}}
 function sch(){if(!pend){pend=true;setTimeout(run,0)}}
