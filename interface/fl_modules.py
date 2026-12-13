@@ -254,15 +254,90 @@ EUROSAT = _src(
     "The 27,000 labelled Sentinel-2 images in 10 classes used for Module 8's cost calculations.",
 )
 
+# ---- Added to match the report's reference list (references.bib)
+LI_SURVEY = _src(
+    "Federated Learning: Challenges, Methods, and Future Directions", "IEEE Signal Processing Magazine, 2020 (arXiv 1908.07873)",
+    "https://arxiv.org/abs/1908.07873",
+    "A short survey of what makes federated learning hard: costly communication, devices that differ, data that "
+    "differs between clients, and privacy.",
+)
+DP_FEDAVG = _src(
+    "Learning Differentially Private Recurrent Language Models", "ICLR 2018 (arXiv 1710.06963)",
+    "https://arxiv.org/abs/1710.06963",
+    "Adds user-level differential privacy to federated averaging, the idea behind the clipping and noise steps in "
+    "Module 1's privacy section.",
+)
+NEURIPS_TUTORIAL = _src(
+    "Federated Learning and Analytics: Industry Meets Academia", "NeurIPS 2020 tutorial (Kairouz, McMahan, Smith)",
+    "https://sites.google.com/view/fl-tutorial/",
+    "A tutorial introduction to federated learning, with deep dives on federated optimization and differential "
+    "privacy, and examples of compressing updates.",
+)
+COURSE_LECTURE = _src(
+    "Lecture L4: Introduction to Federated Learning", "ECE 425/525 lecture slides, University of Arizona",
+    "",
+    "The course lecture that introduced federated learning, including the LoRA arithmetic used in Module 1.",
+)
+YUAN_FEDPROX = _src(
+    "On Convergence of FedProx: Local Dissimilarity Invariant Bounds, Non-smoothness and Beyond", "NeurIPS 2022 (arXiv 2206.05187)",
+    "https://arxiv.org/abs/2206.05187",
+    "A newer analysis showing FedProx can converge without strict assumptions on how different the clients' data are (Module 3).",
+)
+ZENG_ADAPTIVE = _src(
+    "On the Power of Adaptive Weighted Aggregation in Heterogeneous Federated Learning and Beyond", "arXiv (2310.02702)",
+    "https://arxiv.org/abs/2310.02702",
+    "A study of giving clients adaptive weights, instead of fixed ones, when the server averages updates from "
+    "clients whose data differ (Module 3).",
+)
+WANG_TSP = _src(
+    "A Novel Framework for the Analysis and Design of Heterogeneous Federated Learning", "IEEE Transactions on Signal Processing, vol. 69, 2021 (may need a library login)",
+    "https://doi.org/10.1109/TSP.2021.3106104",
+    "The journal version of the FedNova work: why plain weighted averaging goes wrong when clients do different "
+    "numbers of local steps, and FedNova's normalized averaging as the fix (Module 6).",
+)
+JIA_ASYNC = _src(
+    "Asynchronous Federated Caching Strategy for Multi-Satellite Collaboration Based on Deep Reinforcement Learning",
+    "IEEE Transactions on Network and Service Management, vol. 22, no. 3, 2025 (may need a library login)",
+    "https://doi.org/10.1109/TNSM.2025.3560833",
+    "Uses asynchronous federated learning among satellites to predict which content users will want, without "
+    "clients uploading their data (Module 5).",
+)
+HAN_COOPERATIVE = _src(
+    "Cooperative Federated Learning Over Ground-to-Satellite Integrated Networks: Joint Local Computation and Data Offloading",
+    "IEEE Journal on Selected Areas in Communications, vol. 42, no. 5, 2024 (may need a library login)",
+    "https://doi.org/10.1109/JSAC.2024.3365901",
+    "Satellites help ground devices in remote areas train a model, and hand the model and data to the next "
+    "satellite over inter-satellite links when their coverage time runs out (Module 7).",
+)
+WANG_LISL = _src(
+    "Dynamic Laser Inter-Satellite Link Scheduling Based on Federated Reinforcement Learning: An Asynchronous Hierarchical Architecture",
+    "IEEE Transactions on Wireless Communications, vol. 23, no. 10, 2024 (may need a library login)",
+    "https://doi.org/10.1109/TWC.2024.3411169",
+    "Schedules laser links between satellites with federated reinforcement learning, using asynchronous "
+    "aggregation between LEO and GEO satellites (Module 7).",
+)
+FEDRINGS = _src(
+    "FedRings: A Scalable and Topology-Aware Federated Learning Framework for LEO Satellite Constellations", "arXiv (2608.03436)",
+    "https://arxiv.org/abs/2608.03436",
+    "Uses the ring shape of each orbital plane, with links inside and between planes, to organize federated "
+    "learning across a constellation (Module 7).",
+)
+SATSFL = _src(
+    "Towards Fast and Robust Split Federated Learning over Satellite-Based Computing Networks", "TechRxiv preprint, 2026",
+    "https://www.techrxiv.org/doi/10.36227/techrxiv.177222970.07456158/v1",
+    "SatSFL: split federated learning for satellites that keeps training during disconnections and compresses "
+    "the slow ground-to-satellite link (Modules 2 and 8).",
+)
+
 SOURCES_BY_MODULE = {
-    "Module 1 · FL basics": [IBM_BLOG, DLAI_COURSE, KAIROUZ, MCMAHAN, SHOKRI, MELIS, ZHU_DLG],
-    "Module 2 · Satellite application": [SAT_FL, SAT_FL_IEEE, RAZMI, LEO_SPLIT],
-    "Module 3 · IID vs non-IID": [MEDIUM_NONIID, KAIROUZ, ZHAO_NONIID, FEDPROX],
+    "Module 1 · FL basics": [IBM_BLOG, DLAI_COURSE, KAIROUZ, LI_SURVEY, NEURIPS_TUTORIAL, COURSE_LECTURE, MCMAHAN, SHOKRI, MELIS, ZHU_DLG, DP_FEDAVG],
+    "Module 2 · Satellite application": [SAT_FL, SAT_FL_IEEE, RAZMI, LEO_SPLIT, SATSFL],
+    "Module 3 · IID vs non-IID": [MEDIUM_NONIID, KAIROUZ, ZHAO_NONIID, FEDPROX, YUAN_FEDPROX, ZENG_ADAPTIVE],
     "Module 4 · Intermittent contact": [SAT_FL, SAT_FL_IEEE, RAZMI, SCHEDULING, FEDSPACE, TENG_INTERMITTENT, DLAI_COURSE],
-    "Module 5 · Staleness and scheduling": [SAT_FL, SAT_FL_IEEE, STALE_ASYNC, SCHEDULING, FEDASYNC, FEDBUFF, KAIROUZ],
-    "Module 6 · Resource heterogeneity": [FEDPROX, FEDNOVA, KAIROUZ, SAT_FL, DLAI_COURSE],
-    "Module 7 · Inter-satellite links": [SAT_FL, SAT_FL_IEEE, RAZMI, FEDLEO, FEDSPACE],
-    "Module 8 · Split federated learning": [KAIROUZ, SPLITFED, FL_VS_SL, SFL_LEO, FEDSN, EUROSAT],
+    "Module 5 · Staleness and scheduling": [SAT_FL, SAT_FL_IEEE, STALE_ASYNC, SCHEDULING, FEDASYNC, FEDBUFF, JIA_ASYNC, KAIROUZ],
+    "Module 6 · Resource heterogeneity": [FEDPROX, FEDNOVA, WANG_TSP, KAIROUZ, SAT_FL, DLAI_COURSE],
+    "Module 7 · Inter-satellite links": [SAT_FL, SAT_FL_IEEE, RAZMI, FEDLEO, FEDSPACE, HAN_COOPERATIVE, WANG_LISL, FEDRINGS],
+    "Module 8 · Split federated learning": [KAIROUZ, SPLITFED, FL_VS_SL, SFL_LEO, FEDSN, SATSFL, EUROSAT],
 }
 
 # Reading that goes beyond Modules 1 to 8, in groups. Add the sources for the later modules here.
@@ -341,18 +416,47 @@ MORE_RESOURCES = {
             "https://ieeexplore.ieee.org/abstract/document/11498484",
             "A paper on scheduling inference work between satellites and the ground using computing on the satellites.",
         ),
+        SATSFL,
+    ],
+    "How this site was designed": [
         _src(
-            "TechRxiv preprint", "TechRxiv",
-            "https://www.techrxiv.org/doi/10.36227/techrxiv.177222970.07456158/v1",
-            "A preprint posted on TechRxiv.",  # TODO: add the paper's title and one sentence on what it covers
+            "Transformer Explainer: Learning LLM Transformers with Interactive Visual Explanation and Experimentation",
+            "CHI 2026", "https://doi.org/10.1145/3772318.3791725",
+            "An interactive explainer whose linked views, from overview to detail, shaped how these lessons are laid out.",
         ),
+        _src(
+            "Diffusion Explainer: Visual Explanation for Text-to-image Stable Diffusion", "arXiv (2305.03509)",
+            "https://arxiv.org/abs/2305.03509",
+            "Another interactive explainer that connects a simple view of a model to its inner steps.",
+        ),
+        _src(
+            "A Taxonomy for Learning, Teaching, and Assessing: A Revision of Bloom's Taxonomy of Educational Objectives",
+            "Anderson and Krathwohl (eds.), Longman, 2001", "",
+            "The revised Bloom's taxonomy behind the Beginner, Intermediate and Advanced levels and the tags on every activity.",
+        ),
+        _src(
+            "Classroom Demonstrations: Learning Tools or Entertainment?", "American Journal of Physics, vol. 72, no. 6, 2004",
+            "https://doi.org/10.1119/1.1707018",
+            "Found that students who predict a demonstration's outcome first understand it better, the reason the "
+            "experiments ask for a prediction before they run.",
+        ),
+    ],
+    "Software used to build the site": [
+        _src("Streamlit", "Streamlit Inc.", "https://streamlit.io",
+             "The Python framework the whole site runs on."),
+        _src("PyTorch: An Imperative Style, High-Performance Deep Learning Library", "NeurIPS 2019 (arXiv 1912.01703)",
+             "https://arxiv.org/abs/1912.01703",
+             "The deep learning library used for the recorded EuroSAT studies and the Live EuroSAT Lab."),
+        _src("Plotly for Python", "Plotly Technologies Inc.", "https://plotly.com/python/",
+             "The charting library behind the interactive plots on the Explore & Results page."),
     ],
 }
 
 
 def _source_list(sources: list[dict]) -> None:
     for s in sources:
-        st.markdown(f"- **[{s['title']}]({s['url']})**  \n  {s['where']}. {s['about']}")
+        title = f"[{s['title']}]({s['url']})" if s["url"] else s["title"]
+        st.markdown(f"- **{title}**  \n  {s['where']}. {s['about']}")
 
 
 def render_sources() -> None:
@@ -363,7 +467,7 @@ def render_sources() -> None:
         st.markdown(f"#### {name}")
         _source_list(sources)
     st.markdown("#### More resources")
-    st.caption("Reading that goes beyond Modules 1 to 8: computing in orbit, and further research papers.")
+    st.caption("Reading that goes beyond Modules 1 to 8: computing in orbit, further research papers, how this site was designed, and the software it runs on.")
     if MORE_RESOURCES:
         for group, sources in MORE_RESOURCES.items():
             st.markdown(f"##### {group}")
