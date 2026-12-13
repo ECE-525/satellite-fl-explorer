@@ -213,370 +213,8 @@ body.dev .dv{display:block}
 <button type="button" data-go="3" aria-selected="false"><b>Advanced</b><span>Evaluate &amp; Create</span><i id="lvd3"></i></button>
 <button type="button" data-go="0" aria-selected="false"><b>All</b><span>Show every level</span></button>
 </div>
-<div class="devbar"><label><input type="checkbox" id="dev"> Developer view</label><span class="cap" style="margin:0">Shows the code that runs each visualization, a PyTorch version that gives the same results, and the live values.</span></div>
-<section class="box sec obj" data-lv="1">
-<h2>Beginner goals</h2>
-<p class="cap" style="margin:0">The three levels follow Bloom’s Taxonomy. Read sections 1 and 2, then do the short activities at the end of this level.</p>
-<ul>
-<li><span class="bl">Remember</span><b>Define</b> staleness, age, asynchronous server, mixing weight and predictive scheduling, and <b>recall</b> the order of events when an asynchronous server uses an update.</li>
-<li><span class="bl">Understand</span><b>Explain</b> why a rarely seen satellite’s updates are stale even when it trains in two minutes, and <b>contrast</b> synchronous FedAvg, FedAsync and FedSat.</li>
-</ul>
-</section>
-<section class="box sec obj" data-lv="2">
-<h2>Intermediate goals</h2>
-<p class="cap" style="margin:0">Use the preconfigured timeline and training demo in sections 3 and 4. Each guided experiment asks for a prediction first, then takes the median over five contact patterns.</p>
-<ul>
-<li><span class="bl">Apply</span><b>Calculate</b> a FedAsync mixing weight and a FedSat update by hand, and <b>predict</b> what α, a staleness discount and the training time change before you <b>use</b> the demo to test it.</li>
-<li><span class="bl">Analyze</span><b>Break down</b> a loss of accuracy into its causes: how often each satellite reports, how stale its updates are, and what data it holds.</li>
-</ul>
-</section>
-<section class="box sec obj" data-lv="3">
-<h2>Advanced goals</h2>
-<p class="cap" style="margin:0">Read what else helps and the limits of this demo, then design your own server rule and schedule. The studio takes the median over five contact patterns and judges every run against synchronous FedAvg.</p>
-<ul>
-<li><span class="bl">Create</span><b>Design</b> a server rule and a schedule, and <b>write</b> your own rule in code for what the server does with an arriving update.</li>
-<li><span class="bl">Evaluate</span><b>Compare</b> your designs on accuracy, steadiness, hours to 80%, class D and staleness, then <b>justify</b> one with evidence.</li>
-</ul>
-</section>
-
-<nav class="nav" id="nav" aria-label="Module sections"></nav>
-
-<section class="box sec" id="s1" data-lv="1">
-<h2>1 What makes an update stale</h2>
-<p class="cap" style="margin:0 0 8px">Each time the server changes the global model, the model gets a new <b>version</b> number: 0 at the start, then 1, 2, 3 and so on. A satellite trains on the version it received. When its update reaches the server, the server may already have moved on, because other satellites have reported in the meantime. The <b>staleness</b> of the update is how many versions the server has moved since the satellite took the model:</p>
-<div class="f">staleness of an update:     s   = v_now − v_taken
-age of an update (hours):   age = t_hand-in − t_taken</div>
-<p class="key"><b>Symbols.</b> <b>v_taken</b>: the version the satellite received. <b>v_now</b>: the server’s version when the update arrives. <b>t_taken</b> and <b>t_hand-in</b>: the times of the two passes, in hours from the start of the run. Staleness counts versions and age counts hours. They differ because versions pile up faster when many satellites are reporting. Age is the same idea as the <em>age of information</em> used for satellite networks: it grows by one second every second, and when a fresh update arrives it drops back to that update’s delay (Wang et al., 2026).</p>
-<p class="cap"><b>Why a stale update can hurt.</b> An update is a step that was downhill for the model it started from. If the server has moved far since then, that step may point the wrong way for the current model, so it “does not necessarily improve the objective function” (Matthiesen et al., 2024). The more versions in between, the larger the risk. On a satellite there is a second, quieter problem: the stalest updates come from the satellites seen least often, and those may hold data nobody else has (section 5).</p>
-<h3 class="sub">Follow one rarely seen satellite</h3>
-<div class="steps" id="steps" role="group" aria-label="Steps"><button type="button" class="st on">1 Takes the model</button><button type="button" class="st">2 Trains, then waits</button><button type="button" class="st">3 The server moves on</button><button type="button" class="st">4 Hands in</button></div>
-<div class="lc-say"><span class="lk">What you’re seeing</span><p class="say" id="stepsay" role="status"></p></div>
-<svg id="stepfig" style="max-width:760px" viewBox="0 0 560 210" role="img" aria-label="The server's version count growing while one rarely seen satellite waits for its next pass"></svg>
-<div class="ctl"><button type="button" id="stepPrev">Back</button><button type="button" class="p" id="stepNext">Next</button></div>
-<div class="lc" id="lcbox-m5step">
-<p><span class="lk">Try</span>Press <b>Next</b> through the four stages and watch the server’s version line climb while the satellite is away.</p>
-<p><span class="lk">Takeaway</span>Staleness is not caused by slow training. The satellite finished in minutes, then waited a whole revisit gap for its next pass while the other satellites kept moving the model on.</p>
-</div>
-<p class="cap">The figure is the FedSat run of section 4 on contact pattern 1, with 2 minutes of training and no scheduling. Grey bars are the satellite’s passes; the grey line is the server’s version, which rises by one with every update it uses. The satellite hands in at the same pass where it takes the next model, which is the “overlap the two contacts” idea of Module 4, section 5.</p>
-<div class="dv"><b>Developer view</b> <span class="cap">Where the numbers in this figure come from: the first update of a rarely seen satellite in the FedSat run.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def contact_list(c, H):
-    """Every contact before H hours, in time order: (t, k)."""
-    ev = []
-    for k in range(K):
-        j = 0
-        while c["o"][k] + j * c["g"][k] &lt; H:
-            ev.append((c["o"][k] + j * c["g"][k], k))
-            j += 1
-    return sorted(ev)
-
-def stale_by_group(res):
-    """Mean staleness (server versions) and mean age (hours) of the updates from each orbit group."""
-    s, a, n = [0.0] * 3, [0.0] * 3, [0] * 3
-    for x in res["log"]:
-        g = group(x["k"])
-        s[g], a[g], n[g] = s[g] + x["staleness"], a[g] + x["age"], n[g] + 1
-    return {"staleness": [s[g] / n[g] if n[g] else None for g in range(3)], "age": [a[g] / n[g] if n[g] else None for g in range(3)], "count": n}</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-stale1-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-stale1-state"></pre></details></div>
-</section>
-
-<section class="box sec" id="s2" data-lv="1">
-<h2>2 Three ways to use an update</h2>
-<p class="cap" style="margin:0 0 8px">An asynchronous server changes the global model whenever an update arrives, which lets satellites keep working while they are out of contact instead of waiting for a round to close (Matthiesen et al., 2024). There are many ways to do that. This module compares the two that the satellite literature discusses, FedAsync and FedSat, with the synchronous baseline of Module 4.</p>
-<div class="loop l3">
-<div><b>Synchronous FedAvg (wait for all)</b>As in Module 4: the server sends one version to every satellite, waits until every update is back, then takes their n<sub>k</sub>/n average. Every update starts from the current version, so staleness is always 0. The price is the waiting: a round lasts as long as the slowest satellite needs.</div>
-<div><b>FedAsync (mix in each update)</b>From Xie, Koyejo and Gupta. Each arriving model w is mixed into the global model: W ← (1 − α<sub>t</sub>)·W + α<sub>t</sub>·w. The mixing weight is α<sub>t</sub> = α·s(staleness), with α between 0 and 1 and a staleness function s that can shrink it for old updates: <em>constant</em> s = 1; <em>polynomial</em> s = (staleness + 1)<sup>−a</sup>; <em>hinge</em> s = 1 up to b versions, then 1 / (a·(staleness − b) + 1).</div>
-<div><b>FedSat (replace that satellite’s share)</b>From Razmi et al., designed for satellites. The server keeps the latest model from every satellite, and the global model is their average weighted by data share n<sub>k</sub>/n. A model arriving from satellite k replaces only that satellite’s previous one: W ← W + (n<sub>k</sub>/n)·(w<sub>k,new</sub> − w<sub>k,previous</sub>). A satellite that reports rarely keeps its full share; its share is just older.</div>
-</div>
-<div class="rf"><svg id="rf1" viewBox="0 0 240 150" role="img" aria-label="Synchronous FedAvg waits for every satellite"></svg><svg id="rf2" viewBox="0 0 240 150" role="img" aria-label="FedAsync mixes each arriving model into the global model"></svg><svg id="rf3" viewBox="0 0 240 150" role="img" aria-label="FedSat replaces one satellite's share"></svg></div>
-<div class="lg" id="rfl"></div>
-<p class="cap">In the boxes, each square is one of the 12 satellites, colored by the class it holds when the data is tied to the orbit (as in Module 4): six often-seen satellites hold A or B, three sometimes-seen hold C, and the three rarely seen hold D. FedAsync’s paper also has each satellite solve a regularized local problem that stays near the model it received, like FedProx in Module 3; this demo uses plain local training for all three rules so that only the server’s rule differs.</p>
-<p><b>Why class D is the one to watch.</b> A, B, C and D are the four classes of Module 3’s toy: four clusters of points that stand in for four kinds of image. With the data tied to the orbit, only the three rarely seen satellites, S10 to S12, hold class D, so no other satellite can teach the global model what a D looks like. That makes accuracy on class D this module’s test of whether a server rule really keeps the rarely seen satellites in the model. It ends near 7% with FedAsync and near 87% with FedSat (section 5), which is about the best any model can do on this toy, because the clusters overlap. Class D also explains the 80% mark used throughout the module. The test set has 250 points of each class, so a model that never recognizes D scores at most 75% overall, even if it is perfect on A, B and C. A run can settle at 80% only after it has learned class D.</p>
-<h3 class="sub">FedAsync and FedSat in more depth</h3>
-<p>Both rules are asynchronous: there are no rounds, and the server changes the global model W the moment a satellite hands in a model. They differ in two things: what the server keeps between arrivals, and how much one arrival is allowed to change W. To compare them, follow the same four arrivals under each rule: rarely seen satellite S10 hands in its model, then the often-seen satellites S1, S2 and S3 report one after another. All 12 satellites hold 50 images, so each one’s data share n<sub>k</sub>/n is 1/12.</p>
-<p><b>FedAsync: one model, mixed at every arrival.</b> The server keeps only the global model W. When a satellite’s model w arrives, the server moves W part of the way toward it: W ← (1 − α<sub>t</sub>)·W + α<sub>t</sub>·w. With this page’s default α = 0.5 and no staleness discount, the new W is half the old W and half the arriving model.</p>
-<ul>
-<li>S10 arrives: W becomes half the old W and half S10’s model, so S10’s model makes up 50% of W.</li>
-<li>S1 arrives: everything already in W is halved, S10’s part included. S10 now makes up 25%, S1 50%.</li>
-<li>S2 arrives: S10 12.5%, S1 25%, S2 50%.</li>
-<li>S3 arrives: S10 6.25%, and it halves again with every later arrival.</li>
-</ul>
-<p>In general, a model that arrived j updates ago makes up α(1 − α)<sup>j</sup> of W, so W is mostly the last few arrivals: at α = 0.5 the last two make up 75% of it. That keeps W current, and the server never stores more than one model. The cost is that a satellite’s influence depends on how often it reports, not on how much data it holds. With a staleness discount, α<sub>t</sub> is smaller for an older update, so that update enters W with less than half the weight.</p>
-<p><b>FedSat: one slot per satellite, averaged.</b> The server keeps a slot for each of the 12 satellites, holding that satellite’s latest model, and W is always their average weighted by data share: W = Σ<sub>k</sub> (n<sub>k</sub>/n)·w<sub>k</sub>. When satellite k hands in a model, only slot k is replaced, and W moves by (n<sub>k</sub>/n)·(w<sub>k,new</sub> − w<sub>k,previous</sub>). Both models in that difference are satellite k’s own: w<sub>k,new</sub> is the model it has just handed in, and w<sub>k,previous</sub> is the one it handed in at its last pass, which slot k held until now. The other 11 slots do not enter the update at all. The formula is only a shortcut: averaging all 12 slots again after the swap gives the same W.</p>
-<p>In the same pass, right after handing in, satellite k takes a copy of the new W and trains on that, not on its own previous model. That copy already contains every other satellite’s latest work, as well as the model satellite k has just handed in. This is how knowledge travels between satellites: a satellite never sees another satellite’s model, only the average, but every time it takes W it starts from everyone’s latest work. (With scheduling, described in the next box, a satellite instead takes W at the start of a pass and hands in its model before the pass ends.) The same four arrivals:</p>
-<ul>
-<li>S10 arrives: slot 10 now holds S10’s new model, which makes up 1/12 ≈ 8.3% of W. S10 then takes a copy of this W, which holds the latest models of all 12 satellites, its own included, and trains on it until its next pass.</li>
-<li>S1, S2 and S3 arrive: each replaces only its own slot and takes the new W, which already includes S10’s class D work. Slot 10 is untouched, so S10 still makes up 8.3%.</li>
-</ul>
-<p>S10 keeps that 8.3% until its next pass, when its newer model replaces the old one. Reporting more often refreshes a satellite’s slot; it never enlarges it. So W is always the same n<sub>k</sub>/n average that synchronous FedAvg takes, except that FedSat does not wait for every model to be fresh. This is what the FedSat box above means: a satellite that reports rarely keeps its full share (8.3% here), but its share is just older. The server needs room for one model per satellite, which is easy on the ground.</p>
-<p><b>Following one update.</b> The table and chart continue the example: how much of S10’s model is in W as more updates from other satellites arrive. FedAsync starts S10 at a much larger weight than FedSat, falls below FedSat’s 8.3% after the third arrival, and keeps halving.</p>
-<div class="two">
-<div class="scroll"><table class="wrap">
-<tr><th>Updates since S10 reported</th><th>S10’s weight in FedAsync</th><th>S10’s weight in FedSat</th></tr>
-<tr><td>0</td><td>50%</td><td>1/12 ≈ 8.3%</td></tr>
-<tr><td>1</td><td>25%</td><td>8.3%</td></tr>
-<tr><td>2</td><td>12.5%</td><td>8.3%</td></tr>
-<tr><td>3</td><td>6.25%</td><td>8.3%</td></tr>
-<tr><td>5</td><td>1.6%</td><td>8.3%</td></tr>
-<tr><td>10</td><td>0.05%</td><td>8.3%</td></tr>
-</table></div>
-<div><svg id="fsw" viewBox="0 0 360 200" role="img" aria-label="Weight of S10’s model in the global model against the number of later updates: FedAsync halves at each update, FedSat stays at one twelfth"></svg><div class="lg" id="fswl"></div></div>
-</div>
-<p>In this module about 3.7 updates arrive every hour, and about 100 come in between two reports from the same rarely seen satellite. Under FedAsync, S10’s model is down to under 0.1% of W after 10 of them, less than 3 hours, and gone long before S10 reports again. That is why class D, which only the rarely seen satellites hold, ends near 7% with FedAsync but near 87% with FedSat (section 5).</p>
-<p><b>The price FedSat pays: older shares.</b> S10 trained the model in its slot from the global model it downloaded at its previous pass, about a day before it handed the model in; section 5 measures the rarely seen satellites’ updates at about 95 versions stale. That model then stays in W unchanged until S10’s next pass, so W mixes current models with one that started from an out-of-date version. In this toy that costs fewer hours than you might expect. FedSat takes about 40 hours to settle at 80% mainly because, without scheduling, a satellite’s first pass is only a pickup: it takes the model but has nothing to hand in yet. Class D therefore first reaches W at the rarely seen satellites’ second pass, a day or more into the run. With scheduling (the next box), FedSat settles after about 11 hours, because class D arrives at their first pass and every update is fresh. Making every update fresh while class D still waited for the second pass would save only about 3 hours.</p>
-<p class="cap">In short: FedAsync keeps the model current but lets the satellites that report most often outvote the rest. FedSat lets every satellite count by its data, but a rarely seen satellite’s vote can be a day or more old.</p>
-<div class="dv"><b>Developer view</b> <span class="cap">The two asynchronous server rules and the staleness discount.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def discount(s, f="const", a=0.5, b=4):
-    """FedAsync's staleness discount: constant, polynomial (s + 1)^-a, or hinge (1 up to b, then 1 / (a(s - b) + 1))."""
-    if f == "poly":
-        return (s + 1) ** -a
-    if f == "hinge":
-        return 1.0 if s &lt;= b else 1 / (a * (s - b) + 1)
-    return 1.0
-
-def fed_async(u, o):
-    """FedAsync: W &lt;- (1 - a) W + a w, with a = alpha * s(staleness)."""
-    a = o["alpha"] * discount(u["staleness"], o["sf"], o["sa"], o["sb"])
-    return (1 - a) * u["W"] + a * u["w"]
-
-def fed_sat(u, o):
-    """FedSat: the global model is the n_k / n average of every satellite's latest model, so an arriving
-    model replaces that satellite's previous one: W &lt;- W + (n_k / n)(w_new - w_previous)."""
-    return u["W"] + u["share"] * (u["w"] - u["latest"][u["k"]])</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-rules-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-rules-state"></pre></details></div>
-</section>
-
-<section class="box sec" id="s2b" data-lv="1">
-<h2>Scheduling: choosing when to take the model</h2>
-<p>Without scheduling, a satellite takes the newest model at one pass, trains while out of contact, and hands in at its next pass, so its update is about one revisit gap old by the time it arrives. The satellite cannot avoid that wait. It can only choose what it carries through it:</p>
-<ul>
-<li><b>Without scheduling</b> it carries a finished model that keeps going out of date while the other satellites move the server on.</li>
-<li><b>With scheduling</b> it carries nothing. After handing in, it does not take the model. It sits idle, takes the newest model at the start of its next pass, trains while still in view, and hands in before that pass ends. Its update is then only minutes old.</li>
-</ul>
-<p>The satellite can plan this because orbits are predictable: it knows in advance when its next pass starts and how long it lasts. <b>Predictive scheduling</b> (Razmi et al., 2022) uses that. At each pass the satellite checks whether a whole local training run would fit inside its <em>next</em> pass. If it would, it waits as above. If it would not, it takes the model now and trains between passes, as without scheduling. Either way it trains once and hands in once per pass, so waiting costs no updates; it changes only which version each update starts from.</p>
-<svg id="schedfig" viewBox="0 0 560 176" role="img" aria-label="Two timelines: without scheduling the update waits a full revisit gap; with scheduling it is trained and handed in within one pass"></svg>
-<h3 class="sub">Why the paper saw a big gain, a smaller one and none</h3>
-<p>The trick works only when training fits inside a pass. The paper’s simulation had 10 satellites in 10 orbits, five at 500 km and five at 2000 km, a ground station in Bremen with a 10° minimum elevation, and a ResNet-18 trained on the CIFAR image dataset. The five low satellites held five of the labels and the five high ones held the other five.</p>
-<ul>
-<li><b>30 seconds of training:</b> FedSat took 48 hours to reach about 62% test accuracy. With scheduling it got there in 16 hours, three times faster.</li>
-<li><b>15 minutes:</b> scheduling still noticeably improved accuracy.</li>
-<li><b>30 minutes:</b> FedSat performed the same with and without scheduling, because the satellites had to train between passes anyway.</li>
-</ul>
-<p>The length of a pass explains the pattern. With a 10° minimum elevation, even a pass straight over the ground station lasts at most about 7 minutes at 500 km and about 22 minutes at 2000 km, and most passes are shorter. So 30 seconds fits in almost every pass. 15 minutes fits only in the longer passes of the 2000 km satellites and never in a 500 km pass, so only some updates get fresher. 30 minutes fits in no pass, so the rule always falls back to training between passes.</p>
-<p class="cap">In this module every pass lasts 5 minutes, as in Module 2, and training takes 2 minutes unless you change it. Read the 2 minutes as a small on-board run like the first case below: the module’s 12-number model would really train in a fraction of a second.</p>
-<h3 class="sub">Does training ever fit inside a pass?</h3>
-<p>Passes are short: a satellite in low Earth orbit passes over a ground station 4 to 6 times a day, for up to 7 minutes each time (Chabra et al., 2026). A full deep network trained for several local epochs on a satellite’s processor can easily take longer than that, and then scheduling has nothing to offer, as in the paper’s 30-minute case. Training fits in two situations.</p>
-<ul>
-<li><b>Only a small part of the model is trained on board.</b> One of the first demonstrations of training in orbit (Růžička et al., 2023) trained a one-layer cloud classifier with 129 trainable numbers on top of a frozen encoder that had been trained on the ground, using 1,305 image tiles. One epoch took 0.091 seconds on average, so thousands of epochs would fit in a 7-minute pass. In federated terms, the large encoder stays fixed and the satellites federate only the small part they train. Training is fast because only a small part is trained, not because the hardware is powerful.</li>
-<li><b>The window is not a single ground pass.</b> Links between satellites give hundreds to thousands of chances to communicate each day, against 4 to 6 ground-station passes (Chabra et al., 2026). With them, the training can be sized to the time until the next global update rather than to one pass (Razmi et al., 2024; see section 6). Higher orbits also give longer passes, up to about 22 minutes at 2000 km.</li>
-</ul>
-<p>When training does not fit, the satellite trains between passes, its update is about one revisit gap old again, and scheduling changes nothing. Section 6 describes what can be done instead.</p>
-</section>
-
-<section class="box sec nw" id="bact" data-lv="1">
-<h2>Recall and explain: check the Beginner level</h2>
-<p class="cap" style="margin:0">Four short activities on sections 1 and 2. Nothing is graded or saved.</p>
-<div class="act"><h3><span class="bl">Remember</span>Match each term to its meaning</h3><div id="bmatch"></div></div>
-<div class="act"><h3><span class="bl">Remember</span>Put the steps of one FedAsync update in order</h3><div id="border"></div></div>
-<div class="act"><h3><span class="bl">Understand</span>Which server rule does each statement describe?</h3><div id="bclass"></div></div>
-<div class="act"><h3><span class="bl">Understand</span>Explain it in your own words</h3><label for="bown" style="font-size:14px">A classmate asks: “Training takes only 2 minutes. Why are the rarely seen satellite’s updates so stale?” Write two or three sentences, then compare.</label>
-<textarea id="bown" placeholder="Type your explanation here"></textarea>
-<div class="ctl"><button type="button" id="bshow">Compare with a model answer</button></div>
-<div id="bmodel" hidden>
-<p style="font-size:14px;margin:10px 0 4px"><b>A model answer.</b> Without scheduling, the satellite takes the model at one pass and can hand in its update only at its next pass, about one revisit gap later (about 24 hours here). During that wait the other satellites keep reporting, and every update they hand in moves the server to a new version, about 95 of them in this demo. So the staleness comes from the wait between passes, not from the training time. Scheduling removes most of it by having the satellite take the model at the start of the same pass in which it hands in.</p>
-<p class="cap" style="margin:0">Check your version against it:</p>
-<div class="inl" style="flex-direction:column;align-items:flex-start">
-<label><input type="checkbox"> I said the update can only be handed in at a later pass, about one revisit gap later.</label>
-<label><input type="checkbox"> I said the server moves on because other satellites keep reporting.</label>
-<label><input type="checkbox"> I said the 2 minutes of training are not the cause, and that taking the model later (scheduling) helps.</label>
-</div>
-</div>
-</div>
-</section>
-<p class="go" data-lv="1"><button type="button" class="p" data-go="2" data-jump>Continue to Intermediate: Apply &amp; Analyze →</button></p>
-
-<section class="box sec nw" id="s3" data-lv="2">
-<h2>3 Staleness on the timeline</h2>
-<p class="cap" style="margin:0 0 8px">The 12 satellites, groups and contact patterns of Module 4: <em>often seen</em> (6 satellites, revisit gaps near 2 hours), <em>sometimes</em> (3 satellites, near 6 hours) and <em>rarely</em> (3 satellites, with the gap you set). Each satellite’s gap is its group’s value times a random factor between 0.8 and 1.2, and its first pass is random. The server is asynchronous (FedSat), so its version rises with every update. Each arc runs from the pass where a satellite took the model to the pass where it handed in, colored by how stale the update was. The first 48 hours are shown.</p>
-<svg id="tl5" style="max-width:720px" viewBox="0 0 560 360" role="img" aria-label="Arcs from taking the model to handing in, for 12 satellites over 48 hours, colored by staleness"></svg>
-<div class="lg" id="tl5l"></div>
-<div class="two" style="margin-top:8px">
-<div>
-<div class="sl v"><label for="g5">Revisit gap of the rarely seen group</label><input id="g5" type="range" min="6" max="48" step="1" value="24"><output></output></div>
-<div class="sl v"><label for="t5">Training time τ</label><input id="t5" type="range" min="1" max="30" step="1" value="2"><output></output></div>
-<div class="sl v"><label for="p5">Pass length</label><input id="p5" type="range" min="2" max="15" step="1" value="5"><output></output></div>
-<div class="inl"><label><input type="checkbox" id="sch5"> Predictive scheduling (train inside the pass when it fits)</label></div>
-<div class="ctl"><button type="button" id="ncp5">New contact pattern</button></div>
-</div>
-<div>
-<p class="cap" style="margin:0 0 2px"><b>Mean staleness</b> over 14 days (versions)</p>
-<svg id="stb" viewBox="0 0 360 110" role="img" aria-label="Mean staleness by group"></svg>
-<p class="cap" style="margin:6px 0 2px"><b>Mean age</b> over 14 days</p>
-<svg id="agb" viewBox="0 0 360 110" role="img" aria-label="Mean age by group"></svg>
-</div>
-</div>
-<div class="lc" id="lcbox-m5tl">
-<p><span class="lk">Try</span>Raise the <b>Revisit gap of the rarely seen group</b>. Then turn on <b>Predictive scheduling</b>, and finally make <b>Training time τ</b> longer than the <b>Pass length</b>.</p>
-<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="tlnote"></span></p>
-<p><span class="lk">Takeaway</span>Without scheduling, an update’s age is set by the satellite’s revisit gap, not by its training time. Training inside the pass removes that wait entirely, but only when training is shorter than the pass.</p>
-</div>
-
-<p class="cap"><b>Reading the figure.</b> Without scheduling an often-seen satellite’s update is about 2 hours old and a rarely seen one’s about a day old, whatever the training time, because each must wait for its next pass. Staleness is larger for the rarely seen group in versions too, because many updates from the others arrive during its long wait. Turn on scheduling with training shorter than the pass and every arc shrinks to a dot. Make training longer than the pass and scheduling no longer applies.</p>
-<p class="cap est" style="margin:6px 0 8px;font-style:italic">Not exact: regular passes of equal length, shown to illustrate a trend.</p>
-<div class="dv"><b>Developer view</b> <span class="cap">The contact pattern, the list of passes, and the staleness measures of the asynchronous run.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def make_contacts(grare, cs):
-    """Contact pattern cs: each gap is the group's gap times 0.8 to 1.2, and each offset is random within one gap."""
-    r = rng(cs)
-    base = [GFREQ, GMED, grare]
-    g, o = [], []
-    for k in range(K):
-        gk = base[group(k)] * (0.8 + 0.4 * r())
-        ok = r() * gk
-        g.append(gk)
-        o.append(ok)
-    return {"g": g, "o": o}
-
-def contact_list(c, H):
-    """Every contact before H hours, in time order: (t, k)."""
-    ev = []
-    for k in range(K):
-        j = 0
-        while c["o"][k] + j * c["g"][k] &lt; H:
-            ev.append((c["o"][k] + j * c["g"][k], k))
-            j += 1
-    return sorted(ev)
-
-def stale_by_group(res):
-    """Mean staleness (server versions) and mean age (hours) of the updates from each orbit group."""
-    s, a, n = [0.0] * 3, [0.0] * 3, [0] * 3
-    for x in res["log"]:
-        g = group(x["k"])
-        s[g], a[g], n[g] = s[g] + x["staleness"], a[g] + x["age"], n[g] + 1
-    return {"staleness": [s[g] / n[g] if n[g] else None for g in range(3)], "age": [a[g] / n[g] if n[g] else None for g in range(3)], "count": n}</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-stale-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-stale-state"></pre></details></div>
-</section>
-
-<section class="box sec nw" id="s4" data-lv="2">
-<h2>4 Train with late updates</h2>
-<p class="cap" style="margin:0 0 8px" id="cur5"></p>
-<p class="cap" style="margin:0 0 8px">The same contacts, now trained for 14 days from an untrained model with each of the three server rules. Each satellite holds 50 images of Module 3’s toy and trains E = 20 local steps with η = 0.5 for each update, as in Module 4. The switch decides whether a satellite’s data depends on how often it is seen. <b>On:</b> the often-seen satellites hold A and B, the sometimes-seen hold C and the rarely seen hold D. <b>Off:</b> every satellite holds a random mix of all four classes.</p>
-<div class="ctl" role="group" aria-label="Time range" style="margin:0 0 8px"><button type="button" id="vAll" class="p">All 14 days</button><button type="button" id="v72">First 3 days</button></div>
-<div class="two">
-<div>
-<svg id="cv5" viewBox="0 0 360 200" role="img" aria-label="Test accuracy against hours for synchronous FedAvg, FedAsync and FedSat"></svg>
-<div class="lg" id="cv5l"></div>
-</div>
-<div>
-<div class="sl v"><label for="a5">FedAsync mixing α</label><input id="a5" type="range" min="0.05" max="1" step="0.05" value="0.5"><output></output></div>
-<div class="inl" style="margin-top:10px"><label for="sf5">FedAsync staleness discount</label><select id="sf5"><option value="const">constant (none)</option><option value="poly">polynomial, a = 0.5</option><option value="hinge">hinge, a = 0.5, b = 4</option></select></div>
-<div class="inl"><label><input type="checkbox" id="tied5" checked> Data depends on the orbit group (class D only on the rarely seen satellites)</label></div>
-<p class="cap" style="margin:10px 0 2px"><b>Accuracy on each class</b> at the end of the run</p>
-<svg id="cb5" viewBox="0 0 360 190" role="img" aria-label="Accuracy on each class for the three server rules"></svg>
-</div>
-</div>
-<div class="scroll" style="margin-top:10px"><table class="wrap" id="tb5"></table></div>
-<div class="lc" id="lcbox-m5run">
-<p><span class="lk">Try</span>Switch between <b>All 14 days</b> and <b>First 3 days</b>, and compare the three curves and the class bars. Lower <b>FedAsync mixing α</b> to 0.1, try the <b>polynomial</b> and <b>hinge</b> discounts, then turn off <b>Data depends on the orbit group</b>.</p>
-<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="v5"></span></p>
-<p><span class="lk">Takeaway</span>Asynchronous updates are fast but not automatically fair. FedAsync lets the satellites that report most often dominate the model, and discounting stale updates makes that worse when the rarely seen satellites hold unique data. FedSat keeps one share per satellite, so every satellite counts in proportion to its data.</p>
-</div>
-
-<p class="cap"><b>Reading the results.</b> The curves are drawn against hours, because the clock is what contact windows change. FedAsync’s curve is a thin line that jumps at every update; <em>Last 2 days</em> gives its time-weighted mean with the lowest and highest values. <em>Stays ≥ 80% after</em> is the hour at which accuracy reaches 80% and never drops below it again. The best any rule can do on this toy is about 87%.</p>
-<h3 class="sub">All 14 days or the first 3 days</h3>
-<p>The two buttons above the chart answer different questions. <b>All 14 days</b> shows where each rule ends up: the <em>Last 2 days</em> column is the accuracy it settles at. <b>First 3 days</b> shows how fast it gets there, and that is where staleness and scheduling make most of their difference. With the defaults, FedSat and synchronous FedAvg both end near 87%, but after the first day FedSat is already near 68% while synchronous FedAvg is still at its starting 25%, because its first round has not ended.</p>
-<p>Why the early days matter most: what makes a stale update wrong is not how many versions old it is but how far the global model has moved since the satellite took its copy. Early on, every update changes W a lot, so a model built on a copy 95 versions old, the typical age of a rarely seen update, started from a quite different model. Later each update barely changes W, so 95 versions back is almost the same model. With the defaults (FedSat, median of contact patterns 1 to 5):</p>
-<div class="scroll"><table class="wrap">
-<tr><th>Part of the run</th><th>How much W changes over 95 versions, relative to its size</th></tr>
-<tr><td>Hours 24–48</td><td>about 51%</td></tr>
-<tr><td>Hours 48–96</td><td>about 30%</td></tr>
-<tr><td>Days 4–7</td><td>about 6.5%</td></tr>
-<tr><td>Week 2</td><td>about 1.8%</td></tr>
-</table></div>
-<p>So the same staleness is a large error on day 2 and almost none in week 2. Both of scheduling’s effects, class D arriving at the first pass and fresher updates, fall in the first days, so scheduling changes when FedSat settles at 80%, not where it ends. The scheduling paper reports its gain the same way, as the time to reach an accuracy. Two cautions. With noisy SGD updates and a fixed learning rate, staleness can also leave a higher final error: asynchronous SGD can converge quickly but to a higher error floor than synchronous SGD (Dutta et al., 2018), which this toy does not show. And FedAsync’s gap does not close with time, because its problem is how often each satellite reports, not how old its updates are.</p>
-<p class="cap est" style="margin:6px 0 8px;font-style:italic">Not exact: simulated on the lesson’s simple model, shown to illustrate a trend.</p>
-<div class="dv"><b>Developer view</b> <span class="cap">The asynchronous and synchronous runs, and the measures in the table.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def run_async(rule="fedsat", alpha=0.5, sf="const", sa=0.5, sb=4, sched=False, tau=2 / 60, L=5 / 60,
-              tied=True, grare=24, cs=21, H=14 * 24):
-    """At each contact a satellite hands in its finished update (if any), then takes the current model.
-    Without scheduling it trains offline and hands in at a later contact. With scheduling, when training
-    fits inside one pass (tau &lt;= L), it takes the model at the start of the pass, trains while in view and
-    hands in tau later in the same pass. rule: "fedasync", "fedsat" or your own function rule(u, o)."""
-    o = dict(alpha=alpha, sf=sf, sa=sa, sb=sb)
-    d = make_data(tied)
-    c = make_contacts(grare, cs)
-    fn = rule if callable(rule) else RULES[rule]
-    n = sum(len(y) for _, y in d["clients"])
-    W, v = torch.zeros(C, 3), 0
-    latest, pend, log, memory = [W.clone() for _ in range(K)], [None] * K, [], {}
-    pts = [(0.0, accuracy(W, d["test"]))]
-    in_pass = sched and tau &lt;= L
-
-    def hand(p, t):
-        nonlocal W, v
-        u = {"k": p["k"], "group": group(p["k"]), "staleness": v - p["v"], "age_hours": t - p["t"], "w": p["w"].clone(),
-             "base": p["base"].clone(), "W": W.clone(), "latest": [x.clone() for x in latest], "share": len(d["clients"][p["k"]][1]) / n,
-             "visits_per_day": 24 / c["g"][p["k"]], "visits": [24 / g for g in c["g"]], "t": t, "memory": memory}
-        new = fn(u, o)
-        if new is not None:
-            W, v = new.clone(), v + 1
-        latest[p["k"]] = p["w"]
-        log.append({"t": t, "k": p["k"], "staleness": u["staleness"], "age": u["age_hours"], "applied": new is not None})
-        pts.append((t, accuracy(W, d["test"])))
-
-    queue = []                                             # updates finished inside a pass, waiting for their moment
-    for t, k in contact_list(c, H) + [(math.inf, None)]:
-        while queue and queue[0]["ready"] &lt;= t:
-            q = queue.pop(0)
-            hand(q, q["ready"])
-            pend[q["k"]] = None
-        if k is None:
-            break
-        if pend[k] is not None and not pend[k]["in_pass"] and pend[k]["ready"] &lt;= t:
-            hand(pend[k], t)
-            pend[k] = None
-        if pend[k] is None:
-            p = {"k": k, "w": train(W, d["clients"][k]), "v": v, "base": W.clone(), "t": t, "ready": t + tau, "in_pass": in_pass}
-            pend[k] = p
-            if in_pass:
-                j = len(queue)
-                while j &gt; 0 and queue[j - 1]["ready"] &gt; p["ready"]:
-                    j -= 1
-                queue.insert(j, p)
-    return {"pts": pts, "log": log, "W": W, "test": d["test"], "updates": len(log), "versions": v, "contacts": c}
-
-def run_sync(sched=False, tau=2 / 60, L=5 / 60, tied=True, grare=24, cs=21, H=14 * 24, **unused):
-    """Each round every satellite takes the model at its first contact after the round starts and returns its
-    update at the first contact after training (or, with scheduling and tau &lt;= L, at the end of training)."""
-    d = make_data(tied)
-    c = make_contacts(grare, cs)
-    n = sum(len(y) for _, y in d["clients"])
-    W, t0, rounds, log = torch.zeros(C, 3), 0.0, 0, []
-    pts = [(0.0, accuracy(W, d["test"]))]
-    in_pass = sched and tau &lt;= L
-    while True:
-        recv = [first_at(c["g"][k], c["o"][k], t0) for k in range(K)]
-        ret = [recv[k] + tau if in_pass else first_at(c["g"][k], c["o"][k], recv[k] + tau) for k in range(K)]
-        end = max(ret)
-        if end &gt; H:
-            break
-        new = torch.zeros(C, 3)
-        for k in range(K):
-            new = new + len(d["clients"][k][1]) / n * train(W, d["clients"][k])
-            log.append({"t": ret[k], "k": k, "staleness": 0, "age": ret[k] - recv[k], "applied": True})
-        W, rounds, t0 = new, rounds + 1, end
-        pts.append((end, accuracy(W, d["test"])))
-    return {"pts": pts, "log": log, "W": W, "test": d["test"], "updates": len(log), "versions": rounds, "rounds": rounds, "contacts": c}
-
-def hours_to_stay(res, thr):
-    """Hours until test accuracy reaches thr and stays there to the end of the run (None if it never settles)."""
-    t = None
-    for x, a in res["pts"]:
-        if a &gt;= thr:
-            t = x if t is None else t
-        else:
-            t = None
-    return t
-
-def late_window(res, H, win=48):
-    """Accuracy over the last `win` hours of an H-hour run: time-weighted mean, lowest and highest."""
-    a, s, lo, hi, p = H - win, 0.0, 1.0, 0.0, res["pts"]
-    for i, (t, acc) in enumerate(p):
-        t1, t2 = max(a, t), (min(H, p[i + 1][0]) if i + 1 &lt; len(p) else H)
-        if t2 &gt; t1:
-            s, lo, hi = s + acc * (t2 - t1), min(lo, acc), max(hi, acc)
-    return {"mean": s / win, "lo": lo, "hi": hi}</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-run-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-run-state"></pre></details><details><summary>Complete PyTorch file for this module: save it as module5_pytorch.py and run it</summary><pre>"""Module 5 (staleness and scheduling) in PyTorch: the same contact patterns, the same server rules
+<div class="devbar"><label><input type="checkbox" id="dev"> Developer view</label><span class="cap" style="margin:0">Shows PyTorch code that gives the same results as each visualization, and the live values.</span></div>
+<div class="dv"><b>Developer view</b> <span class="cap">The whole module as one PyTorch file. Running it prints the same numbers as the visualizations on this page.</span><details><summary>Complete PyTorch file for this module: save it as module5_pytorch.py and run it</summary><pre>"""Module 5 (staleness and scheduling) in PyTorch: the same contact patterns, the same server rules
 and the same results as the visualizations on the Module 5 page.
 
 Run it with:  python module5_pytorch.py
@@ -669,7 +307,7 @@ def contact_list(c, H):
     return sorted(ev)
 
 
-# --- model and training (the toy of Modules 3 and 4) ---
+# --- model and training (the classifier of Modules 3 and 4) ---
 def accuracy(W, data):
     X, y = data
     return (torch.argmax(X @ W.T, dim=1) == y).double().mean().item()
@@ -841,8 +479,8 @@ def over_patterns(rule, n=5, first=21, **setting):
             "swing_median": median([x["hi"] - x["lo"] for x in late]), "hours80": t80,
             "hours80_median": median([math.inf if t is None else t for t in t80]) if len(settled) * 2 &gt; n else None,
             "settled80": len(settled), "class_medians": [median([a[c] for a in ca]) for c in range(C)],
-            "stale_medians": [median([s["staleness"][g] for s in sg]) for g in range(3)],
-            "age_medians": [median([s["age"][g] for s in sg]) for g in range(3)],
+            "stale_medians": [median(v) if v else None for v in ([s["staleness"][g] for s in sg if s["staleness"][g] is not None] for g in range(3))],
+            "age_medians": [median(v) if v else None for v in ([s["age"][g] for s in sg if s["age"][g] is not None] for g in range(3))],
             "updates_median": median([r["updates"] for r in runs])}
 
 
@@ -888,6 +526,369 @@ if __name__ == "__main__":
     for key in EXPERIMENTS:
         print("Experiment", key, [(pct(r["late_median"]), pct(r["class_medians"][3]), r["hours80_median"]) for r in experiment(key)])
 </pre></details></div>
+<section class="box sec obj" data-lv="1">
+<h2>Beginner goals</h2>
+<p class="cap" style="margin:0">The three levels follow Bloom’s Taxonomy. Read sections 1 and 2, then do the short activities at the end of this level.</p>
+<ul>
+<li><span class="bl">Remember</span><b>Define</b> staleness, age, asynchronous server, mixing weight and predictive scheduling, and <b>recall</b> the order of events when an asynchronous server uses an update.</li>
+<li><span class="bl">Understand</span><b>Explain</b> why a rarely seen satellite’s updates are stale even when it trains in two minutes, and <b>contrast</b> synchronous FedAvg, FedAsync and FedSat.</li>
+</ul>
+</section>
+<section class="box sec obj" data-lv="2">
+<h2>Intermediate goals</h2>
+<p class="cap" style="margin:0">Use the preconfigured timeline and training demo in sections 3 and 4. Each guided experiment asks for a prediction first, then takes the median over five contact patterns.</p>
+<ul>
+<li><span class="bl">Apply</span><b>Calculate</b> a FedAsync mixing weight and a FedSat update by hand, and <b>predict</b> what α, a staleness discount and the training time change before you <b>use</b> the demo to test it.</li>
+<li><span class="bl">Analyze</span><b>Break down</b> a loss of accuracy into its causes: how often each satellite reports, how stale its updates are, and what data it holds.</li>
+</ul>
+</section>
+<section class="box sec obj" data-lv="3">
+<h2>Advanced goals</h2>
+<p class="cap" style="margin:0">Read what else helps and the limits of this demo, then design your own server rule and schedule. The studio takes the median over five contact patterns and judges every run against synchronous FedAvg.</p>
+<ul>
+<li><span class="bl">Create</span><b>Design</b> a server rule and a schedule, and <b>write</b> your own rule in code for what the server does with an arriving update.</li>
+<li><span class="bl">Evaluate</span><b>Compare</b> your designs on accuracy, steadiness, hours to 80%, class D and staleness, then <b>justify</b> one with evidence.</li>
+</ul>
+</section>
+
+<nav class="nav" id="nav" aria-label="Module sections"></nav>
+
+<section class="box sec" id="s1" data-lv="1">
+<h2>1 What makes an update stale</h2>
+<p class="cap" style="margin:0 0 8px">Each time the server changes the global model, the model gets a new <b>version</b> number: 0 at the start, then 1, 2, 3 and so on. A satellite trains on the version it received. When its update reaches the server, the server may already have moved on, because other satellites have reported in the meantime. The <b>staleness</b> of the update is how many versions the server has moved since the satellite took the model:</p>
+<div class="f">staleness of an update:     s   = v_now − v_taken
+age of an update (hours):   age = t_hand-in − t_taken</div>
+<p class="key"><b>Symbols.</b> <b>v_taken</b>: the version the satellite received. <b>v_now</b>: the server’s version when the update arrives. <b>t_taken</b> and <b>t_hand-in</b>: the times of the two passes, in hours from the start of the run. Staleness counts versions and age counts hours. They differ because versions pile up faster when many satellites are reporting. Age is the same idea as the <em>age of information</em> used for satellite networks: it grows by one second every second, and when a fresh update arrives it drops back to that update’s delay (Wang et al., 2026).</p>
+<p class="cap"><b>Why a stale update can hurt.</b> An update is a step that was downhill for the model it started from. If the server has moved far since then, that step may point the wrong way for the current model, so stale updates “do not necessarily improve the objective function” (Matthiesen et al., 2024). The more versions in between, the larger the risk. On a satellite there is a second, quieter problem: the stalest updates come from the satellites seen least often, and those may hold data nobody else has (section 5).</p>
+<h3 class="sub">Follow one rarely seen satellite</h3>
+<div class="steps" id="steps" role="group" aria-label="Steps"><button type="button" class="st on">1 Takes the model</button><button type="button" class="st">2 Trains, then waits</button><button type="button" class="st">3 The server moves on</button><button type="button" class="st">4 Hands in</button></div>
+<div class="lc-say"><span class="lk">What you’re seeing</span><p class="say" id="stepsay" role="status"></p></div>
+<svg id="stepfig" style="max-width:760px" viewBox="0 0 560 210" role="img" aria-label="The server's version count growing while one rarely seen satellite waits for its next pass"></svg>
+<div class="ctl"><button type="button" id="stepPrev">Back</button><button type="button" class="p" id="stepNext">Next</button></div>
+<div class="lc" id="lcbox-m5step">
+<p><span class="lk">Try</span>Press <b>Next</b> through the four stages and watch the server’s version line climb while the satellite is away.</p>
+<p><span class="lk">Takeaway</span>Staleness is not caused by slow training. The satellite finished in minutes, then waited a whole revisit gap for its next pass while the other satellites kept moving the model on.</p>
+</div>
+<p class="cap">The figure is the FedSat run of section 4 on contact pattern 1, with 2 minutes of training and no scheduling. Gray bars are the satellite’s passes; the gray line is the server’s version, which rises by one with every update it uses. The satellite hands in at the same pass where it takes the next model, which is the “overlap the two contacts” idea of Module 4, section 5.</p>
+<div class="dv"><b>Developer view</b> <span class="cap">Where the numbers in this figure come from: the first update of a rarely seen satellite in the FedSat run.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def contact_list(c, H):
+    """Every contact before H hours, in time order: (t, k)."""
+    ev = []
+    for k in range(K):
+        j = 0
+        while c["o"][k] + j * c["g"][k] &lt; H:
+            ev.append((c["o"][k] + j * c["g"][k], k))
+            j += 1
+    return sorted(ev)
+
+def stale_by_group(res):
+    """Mean staleness (server versions) and mean age (hours) of the updates from each orbit group."""
+    s, a, n = [0.0] * 3, [0.0] * 3, [0] * 3
+    for x in res["log"]:
+        g = group(x["k"])
+        s[g], a[g], n[g] = s[g] + x["staleness"], a[g] + x["age"], n[g] + 1
+    return {"staleness": [s[g] / n[g] if n[g] else None for g in range(3)], "age": [a[g] / n[g] if n[g] else None for g in range(3)], "count": n}</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-stale1-state"></pre></details></div>
+</section>
+
+<section class="box sec" id="s2" data-lv="1">
+<h2>2 Three ways to use an update</h2>
+<p class="cap" style="margin:0 0 8px">An asynchronous server changes the global model whenever an update arrives, which lets satellites keep working while they are out of contact instead of waiting for a round to close (Matthiesen et al., 2024). There are many ways to do that. This module compares the two that the satellite literature discusses, FedAsync and FedSat, with the synchronous baseline of Module 4.</p>
+<div class="loop l3">
+<div><b>Synchronous FedAvg (wait for all)</b>As in Module 4: the server sends one version to every satellite, waits until every update is back, then takes their n<sub>k</sub>/n average. Every update starts from the current version, so staleness is always 0. The price is the waiting: a round lasts as long as the slowest satellite needs.</div>
+<div><b>FedAsync (mix in each update)</b>From Xie, Koyejo and Gupta (2019). Each arriving model w is mixed into the global model: W ← (1 − α<sub>t</sub>)·W + α<sub>t</sub>·w. The mixing weight is α<sub>t</sub> = α·s(staleness), with α between 0 and 1 and a staleness function s that can shrink it for old updates: <em>constant</em> s = 1; <em>polynomial</em> s = (staleness + 1)<sup>−a</sup>; <em>hinge</em> s = 1 up to b versions, then 1 / (a·(staleness − b) + 1).</div>
+<div><b>FedSat (replace that satellite’s share)</b>From Razmi et al. (2022), designed for satellites. The server keeps the latest model from every satellite, and the global model is their average weighted by data share n<sub>k</sub>/n. A model arriving from satellite k replaces only that satellite’s previous one: W ← W + (n<sub>k</sub>/n)·(w<sub>k,new</sub> − w<sub>k,previous</sub>). A satellite that reports rarely keeps its full share; its share is just older.</div>
+</div>
+<div class="rf"><svg id="rf1" viewBox="0 0 240 150" role="img" aria-label="Synchronous FedAvg waits for every satellite"></svg><svg id="rf2" viewBox="0 0 240 150" role="img" aria-label="FedAsync mixes each arriving model into the global model"></svg><svg id="rf3" viewBox="0 0 240 150" role="img" aria-label="FedSat replaces one satellite's share"></svg></div>
+<div class="lg" id="rfl"></div>
+<p class="cap">In the boxes, each square is one of the 12 satellites, colored by the class it holds when the data is tied to the orbit (as in Module 4): six often-seen satellites hold A or B, three sometimes-seen hold C, and the three rarely seen hold D. FedAsync’s paper also has each satellite solve a regularized local problem that stays near the model it received, like FedProx in Module 3; this demo uses plain local training for all three rules so that only the server’s rule differs.</p>
+<p><b>Why class D is the one to watch.</b> A, B, C and D are the four classes of Module 3’s classification problem: four clusters of points that stand in for four kinds of image. With the data tied to the orbit, only the three rarely seen satellites, S10 to S12, hold class D, so no other satellite can teach the global model what a D looks like. That makes accuracy on class D this module’s test of whether a server rule keeps the rarely seen satellites in the model. It ends near 7% with FedAsync and near 87% with FedSat (section 5), which is about the best any model can do on this problem, because the clusters overlap. Class D also explains the 80% mark used throughout the module. The test set has 250 points of each class, so a model that never recognizes D scores at most 75% overall, even if it is perfect on A, B and C. A run can settle at 80% only after it has learned class D.</p>
+<h3 class="sub">FedAsync and FedSat in more depth</h3>
+<p>Both rules are asynchronous: there are no rounds, and the server changes the global model W the moment a satellite hands in a model. They differ in two things: what the server keeps between arrivals, and how much one arrival is allowed to change W. To compare them, follow the same four arrivals under each rule: rarely seen satellite S10 hands in its model, then the often-seen satellites S1, S2 and S3 report one after another. All 12 satellites hold 50 images, so each one’s data share n<sub>k</sub>/n is 1/12.</p>
+<p><b>FedAsync: one model, mixed at every arrival.</b> The server keeps only the global model W. When a satellite’s model w arrives, the server moves W part of the way toward it: W ← (1 − α<sub>t</sub>)·W + α<sub>t</sub>·w. With this page’s default α = 0.5 and no staleness discount, the new W is half the old W and half the arriving model.</p>
+<ul>
+<li>S10 arrives: W becomes half the old W and half S10’s model, so S10’s model makes up 50% of W.</li>
+<li>S1 arrives: everything already in W is halved, S10’s part included. S10 now makes up 25%, S1 50%.</li>
+<li>S2 arrives: S10 12.5%, S1 25%, S2 50%.</li>
+<li>S3 arrives: S10 6.25%, and it halves again with every later arrival.</li>
+</ul>
+<p>In general, a model that arrived j updates ago makes up α(1 − α)<sup>j</sup> of W, so W is mostly the last few arrivals: at α = 0.5 the last two make up 75% of it. That keeps W current, and the server never stores more than one model. The cost is that a satellite’s influence depends on how often it reports, not on how much data it holds. With a staleness discount, α<sub>t</sub> is smaller for an older update, so that update enters W with less than half the weight.</p>
+<p><b>FedSat: one slot per satellite, averaged.</b> The server keeps a slot for each of the 12 satellites, holding that satellite’s latest model, and W is always their average weighted by data share: W = Σ<sub>k</sub> (n<sub>k</sub>/n)·w<sub>k</sub>. When satellite k hands in a model, only slot k is replaced, and W moves by (n<sub>k</sub>/n)·(w<sub>k,new</sub> − w<sub>k,previous</sub>). Both models in that difference are satellite k’s own: w<sub>k,new</sub> is the model it has just handed in, and w<sub>k,previous</sub> is the one it handed in at its last pass, which slot k held until now. The other 11 slots do not enter the update at all. The formula is only a shortcut: averaging all 12 slots again after the swap gives the same W.</p>
+<p>In the same pass, right after handing in, satellite k takes a copy of the new W and trains on that, not on its own previous model. That copy already contains every other satellite’s latest work, as well as the model satellite k has just handed in. This is how knowledge travels between satellites: a satellite never sees another satellite’s model, only the average, but every time it takes W it starts from everyone’s latest work. (With scheduling, described in the next box, a satellite instead takes W at the start of a pass and hands in its model before the pass ends.) The same four arrivals:</p>
+<ul>
+<li>S10 arrives: slot 10 now holds S10’s new model, which makes up 1/12 ≈ 8.3% of W. S10 then takes a copy of this W, which holds the latest models of all 12 satellites, its own included, and trains on it until its next pass.</li>
+<li>S1, S2 and S3 arrive: each replaces only its own slot and takes the new W, which already includes S10’s class D work. Slot 10 is untouched, so S10 still makes up 8.3%.</li>
+</ul>
+<p>S10 keeps that 8.3% until its next pass, when its newer model replaces the old one. Reporting more often refreshes a satellite’s slot; it never enlarges it. So W is always the same n<sub>k</sub>/n average that synchronous FedAvg takes, except that FedSat does not wait for every model to be fresh. This is what the FedSat box above means: a satellite that reports rarely keeps its full share (8.3% here), but its share is just older. The server needs room for one model per satellite, which is easy on the ground.</p>
+<p><b>Following one update.</b> The table and chart continue the example: how much of S10’s model is in W as more updates from other satellites arrive. FedAsync starts S10 at a much larger weight than FedSat, falls below FedSat’s 8.3% after the third arrival, and keeps halving.</p>
+<div class="two">
+<div class="scroll"><table class="wrap">
+<tr><th>Updates since S10 reported</th><th>S10’s weight in FedAsync</th><th>S10’s weight in FedSat</th></tr>
+<tr><td>0</td><td>50%</td><td>1/12 ≈ 8.3%</td></tr>
+<tr><td>1</td><td>25%</td><td>8.3%</td></tr>
+<tr><td>2</td><td>12.5%</td><td>8.3%</td></tr>
+<tr><td>3</td><td>6.25%</td><td>8.3%</td></tr>
+<tr><td>5</td><td>1.6%</td><td>8.3%</td></tr>
+<tr><td>10</td><td>0.05%</td><td>8.3%</td></tr>
+</table></div>
+<div><svg id="fsw" viewBox="0 0 360 200" role="img" aria-label="Weight of S10’s model in the global model against the number of later updates: FedAsync halves at each update, FedSat stays at one twelfth"></svg><div class="lg" id="fswl"></div></div>
+</div>
+<p>In this module about 3.7 updates arrive every hour, and about 100 come in between two reports from the same rarely seen satellite. Under FedAsync, S10’s model is down to under 0.1% of W after 10 of them, less than 3 hours, and gone long before S10 reports again. That is why class D, which only the rarely seen satellites hold, ends near 7% with FedAsync but near 87% with FedSat (section 5).</p>
+<p><b>The price FedSat pays: older shares.</b> S10 trained the model in its slot from the global model it downloaded at its previous pass, about a day before it handed the model in; section 5 measures the rarely seen satellites’ updates at about 95 versions stale. That model then stays in W unchanged until S10’s next pass, so W mixes current models with one that started from an out-of-date version. In this simulation that costs fewer hours than you might expect. FedSat takes about 40 hours to settle at 80% mainly because, without scheduling, a satellite’s first pass is only a pickup: it takes the model but has nothing to hand in yet. Class D therefore first reaches W at the rarely seen satellites’ second pass, a day or more into the run. With scheduling (the next box), FedSat settles after about 11 hours, because class D arrives at their first pass and every update is fresh. Making every update fresh while class D still waited for the second pass would save only about 3 hours.</p>
+<p class="cap">In short: FedAsync keeps the model current but lets the satellites that report most often outvote the rest. FedSat lets every satellite count by its data, but a rarely seen satellite’s vote can be a day or more old.</p>
+<div class="dv"><b>Developer view</b> <span class="cap">The two asynchronous server rules and the staleness discount.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def discount(s, f="const", a=0.5, b=4):
+    """FedAsync's staleness discount: constant, polynomial (s + 1)^-a, or hinge (1 up to b, then 1 / (a(s - b) + 1))."""
+    if f == "poly":
+        return (s + 1) ** -a
+    if f == "hinge":
+        return 1.0 if s &lt;= b else 1 / (a * (s - b) + 1)
+    return 1.0
+
+def fed_async(u, o):
+    """FedAsync: W &lt;- (1 - a) W + a w, with a = alpha * s(staleness)."""
+    a = o["alpha"] * discount(u["staleness"], o["sf"], o["sa"], o["sb"])
+    return (1 - a) * u["W"] + a * u["w"]
+
+def fed_sat(u, o):
+    """FedSat: the global model is the n_k / n average of every satellite's latest model, so an arriving
+    model replaces that satellite's previous one: W &lt;- W + (n_k / n)(w_new - w_previous)."""
+    return u["W"] + u["share"] * (u["w"] - u["latest"][u["k"]])</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-rules-state"></pre></details></div>
+</section>
+
+<section class="box sec" id="s2b" data-lv="1">
+<h2>Scheduling: choosing when to take the model</h2>
+<p>Without scheduling, a satellite takes the newest model at one pass, trains while out of contact, and hands in at its next pass, so its update is about one revisit gap old by the time it arrives. The satellite cannot avoid that wait. It can only choose what it carries through it:</p>
+<ul>
+<li><b>Without scheduling</b> it carries a finished model that keeps going out of date while the other satellites move the server on.</li>
+<li><b>With scheduling</b> it carries nothing. After handing in, it does not take the model. It sits idle, takes the newest model at the start of its next pass, trains while still in view, and hands in before that pass ends. Its update is then only minutes old.</li>
+</ul>
+<p>The satellite can plan this because orbits are predictable: it knows in advance when its next pass starts and how long it lasts. <b>Predictive scheduling</b> (Razmi et al., 2022) uses that. At each pass the satellite checks whether a whole local training run would fit inside its <em>next</em> pass. If it would, it waits as above. If it would not, it takes the model now and trains between passes, as without scheduling. Either way it trains once and hands in once per pass, so waiting costs no updates; it changes only which version each update starts from.</p>
+<svg id="schedfig" viewBox="0 0 560 176" role="img" aria-label="Two timelines: without scheduling the update waits a full revisit gap; with scheduling it is trained and handed in within one pass"></svg>
+<h3 class="sub">Why the paper saw a big gain, a smaller one and none</h3>
+<p>The technique works only when training fits inside a pass. The paper’s simulation had 10 satellites in 10 orbits, five at 500 km and five at 2000 km, a ground station in Bremen with a 10° minimum elevation, and a ResNet-18 trained on the CIFAR image dataset. The five low satellites held five of the labels and the five high ones held the other five.</p>
+<ul>
+<li><b>30 seconds of training:</b> FedSat took 48 hours to reach about 62% test accuracy. With scheduling it reached that accuracy in 16 hours, three times faster.</li>
+<li><b>15 minutes:</b> scheduling still noticeably improved accuracy.</li>
+<li><b>30 minutes:</b> FedSat performed the same with and without scheduling, because the satellites had to train between passes anyway.</li>
+</ul>
+<p>The length of a pass explains the pattern. With a 10° minimum elevation, even a pass straight over the ground station lasts at most about 7 minutes at 500 km and about 22 minutes at 2000 km, and most passes are shorter. So 30 seconds fits in almost every pass. 15 minutes fits only in the longer passes of the 2000 km satellites and never in a 500 km pass, so only some updates get fresher. 30 minutes fits in no pass, so the rule always falls back to training between passes.</p>
+<p class="cap">In this module every pass lasts 5 minutes, as in Module 2, and training takes 2 minutes unless you change it. Read the 2 minutes as a small on-board run like the first case below: the module’s 12-number model would in practice train in a fraction of a second.</p>
+<h3 class="sub">Does training ever fit inside a pass?</h3>
+<p>Passes are short: a satellite in low Earth orbit passes over a ground station 4 to 6 times a day, for up to 7 minutes each time (Chabra et al., 2026). A full deep network trained for several local epochs on a satellite’s processor can easily take longer than that, and then scheduling has nothing to offer, as in the paper’s 30-minute case. Training fits in two situations.</p>
+<ul>
+<li><b>Only a small part of the model is trained on board.</b> One of the first demonstrations of training in orbit (Růžička et al., 2023) trained a one-layer cloud classifier with 129 trainable numbers on top of a frozen encoder that had been trained on the ground, using 1,305 image tiles. One epoch took 0.091 seconds on average, so thousands of epochs would fit in a 7-minute pass. In federated terms, the large encoder stays fixed and the satellites federate only the small part they train. Training is fast because only a small part is trained, not because the hardware is powerful.</li>
+<li><b>The window is not a single ground pass.</b> Links between satellites give hundreds to thousands of chances to communicate each day, against 4 to 6 ground-station passes (Chabra et al., 2026). With them, the training can be sized to the time until the next global update rather than to one pass (Razmi et al., 2024; see section 6). Higher orbits also give longer passes, up to about 22 minutes at 2000 km.</li>
+</ul>
+<p>When training does not fit, the satellite trains between passes, its update is about one revisit gap old again, and scheduling changes nothing. Section 6 describes what can be done instead.</p>
+</section>
+
+<section class="box sec nw" id="bact" data-lv="1">
+<h2>Recall and explain: check the Beginner level</h2>
+<p class="cap" style="margin:0">Four short activities on sections 1 and 2. Nothing is graded or saved.</p>
+<div class="act"><h3><span class="bl">Remember</span>Match each term to its meaning</h3><div id="bmatch"></div></div>
+<div class="act"><h3><span class="bl">Remember</span>Put the steps of one FedAsync update in order</h3><div id="border"></div></div>
+<div class="act"><h3><span class="bl">Understand</span>Which server rule does each statement describe?</h3><div id="bclass"></div></div>
+<div class="act"><h3><span class="bl">Understand</span>Explain it in your own words</h3><label for="bown" style="font-size:14px">A classmate asks: “Training takes only 2 minutes. Why are the rarely seen satellite’s updates so stale?” Write two or three sentences, then compare.</label>
+<textarea id="bown" placeholder="Type your explanation here"></textarea>
+<div class="ctl"><button type="button" id="bshow">Compare with a model answer</button></div>
+<div id="bmodel" hidden>
+<p style="font-size:14px;margin:10px 0 4px"><b>A model answer.</b> Without scheduling, the satellite takes the model at one pass and can hand in its update only at its next pass, about one revisit gap later (about 24 hours here). During that wait the other satellites keep reporting, and every update they hand in moves the server to a new version, about 95 of them in this demo. So the staleness comes from the wait between passes, not from the training time. Scheduling removes most of it by having the satellite take the model at the start of the same pass in which it hands in.</p>
+<p class="cap" style="margin:0">Check your version against it:</p>
+<div class="inl" style="flex-direction:column;align-items:flex-start">
+<label><input type="checkbox"> I said the update can only be handed in at a later pass, about one revisit gap later.</label>
+<label><input type="checkbox"> I said the server moves on because other satellites keep reporting.</label>
+<label><input type="checkbox"> I said the 2 minutes of training are not the cause, and that taking the model later (scheduling) helps.</label>
+</div>
+</div>
+</div>
+</section>
+<p class="go" data-lv="1"><button type="button" class="p" data-go="2" data-jump>Continue to Intermediate: Apply &amp; Analyze →</button></p>
+
+<section class="box sec nw" id="s3" data-lv="2">
+<h2>3 Staleness on the timeline</h2>
+<p class="cap" style="margin:0 0 8px">The 12 satellites, groups and contact patterns of Module 4: <em>often seen</em> (6 satellites, revisit gaps near 2 hours), <em>sometimes</em> (3 satellites, near 6 hours) and <em>rarely</em> (3 satellites, with the gap you set). Each satellite’s gap is its group’s value times a random factor between 0.8 and 1.2, and its first pass is random. The server is asynchronous (FedSat), so its version rises with every update. Each arc runs from the pass where a satellite took the model to the pass where it handed in, colored by how stale the update was. The first 48 hours are shown.</p>
+<svg id="tl5" style="max-width:720px" viewBox="0 0 560 360" role="img" aria-label="Arcs from taking the model to handing in, for 12 satellites over 48 hours, colored by staleness"></svg>
+<div class="lg" id="tl5l"></div>
+<div class="two" style="margin-top:8px">
+<div>
+<div class="sl v"><label for="g5">Revisit gap of the rarely seen group</label><input id="g5" type="range" min="6" max="48" step="1" value="24"><output></output></div>
+<div class="sl v"><label for="t5">Training time τ</label><input id="t5" type="range" min="1" max="30" step="1" value="2"><output></output></div>
+<div class="sl v"><label for="p5">Pass length</label><input id="p5" type="range" min="2" max="15" step="1" value="5"><output></output></div>
+<div class="inl"><label><input type="checkbox" id="sch5"> Predictive scheduling (train inside the pass when it fits)</label></div>
+<div class="ctl"><button type="button" id="ncp5">New contact pattern</button></div>
+</div>
+<div>
+<p class="cap" style="margin:0 0 2px"><b>Mean staleness</b> over 14 days (versions)</p>
+<svg id="stb" viewBox="0 0 360 110" role="img" aria-label="Mean staleness by group"></svg>
+<p class="cap" style="margin:6px 0 2px"><b>Mean age</b> over 14 days</p>
+<svg id="agb" viewBox="0 0 360 110" role="img" aria-label="Mean age by group"></svg>
+</div>
+</div>
+<div class="lc" id="lcbox-m5tl">
+<p><span class="lk">Try</span>Raise the <b>Revisit gap of the rarely seen group</b>. Then turn on <b>Predictive scheduling</b>, and finally make <b>Training time τ</b> longer than the <b>Pass length</b>.</p>
+<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="tlnote"></span></p>
+<p><span class="lk">Takeaway</span>Without scheduling, an update’s age is set by the satellite’s revisit gap, not by its training time. Training inside the pass removes that wait entirely, but only when training is shorter than the pass.</p>
+</div>
+
+<p class="cap"><b>Reading the figure.</b> Without scheduling an often-seen satellite’s update is about 2 hours old and a rarely seen one’s about a day old, whatever the training time, because each must wait for its next pass. Staleness is larger for the rarely seen group in versions too, because many updates from the others arrive during its long wait. Turn on scheduling with training shorter than the pass and every arc shrinks to a dot. Make training longer than the pass and scheduling no longer applies.</p>
+<p class="cap est" style="margin:6px 0 8px;font-style:italic">Not exact: regular passes of equal length, shown to illustrate a trend.</p>
+<div class="dv"><b>Developer view</b> <span class="cap">The contact pattern, the list of passes, and the staleness measures of the asynchronous run.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def make_contacts(grare, cs):
+    """Contact pattern cs: each gap is the group's gap times 0.8 to 1.2, and each offset is random within one gap."""
+    r = rng(cs)
+    base = [GFREQ, GMED, grare]
+    g, o = [], []
+    for k in range(K):
+        gk = base[group(k)] * (0.8 + 0.4 * r())
+        ok = r() * gk
+        g.append(gk)
+        o.append(ok)
+    return {"g": g, "o": o}
+
+def contact_list(c, H):
+    """Every contact before H hours, in time order: (t, k)."""
+    ev = []
+    for k in range(K):
+        j = 0
+        while c["o"][k] + j * c["g"][k] &lt; H:
+            ev.append((c["o"][k] + j * c["g"][k], k))
+            j += 1
+    return sorted(ev)
+
+def stale_by_group(res):
+    """Mean staleness (server versions) and mean age (hours) of the updates from each orbit group."""
+    s, a, n = [0.0] * 3, [0.0] * 3, [0] * 3
+    for x in res["log"]:
+        g = group(x["k"])
+        s[g], a[g], n[g] = s[g] + x["staleness"], a[g] + x["age"], n[g] + 1
+    return {"staleness": [s[g] / n[g] if n[g] else None for g in range(3)], "age": [a[g] / n[g] if n[g] else None for g in range(3)], "count": n}</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-stale-state"></pre></details></div>
+</section>
+
+<section class="box sec nw" id="s4" data-lv="2">
+<h2>4 Train with late updates</h2>
+<p class="cap" style="margin:0 0 8px" id="cur5"></p>
+<p class="cap" style="margin:0 0 8px">The same contacts, now trained for 14 days from an untrained model with each of the three server rules. Each satellite holds 50 images of Module 3’s classification problem and trains E = 20 local steps with η = 0.5 for each update, as in Module 4. The switch decides whether a satellite’s data depends on how often it is seen. <b>On:</b> the often-seen satellites hold A and B, the sometimes-seen hold C and the rarely seen hold D. <b>Off:</b> every satellite holds a random mix of all four classes.</p>
+<div class="ctl" role="group" aria-label="Time range" style="margin:0 0 8px"><button type="button" id="vAll" class="p">All 14 days</button><button type="button" id="v72">First 3 days</button></div>
+<div class="two">
+<div>
+<svg id="cv5" viewBox="0 0 360 200" role="img" aria-label="Test accuracy against hours for synchronous FedAvg, FedAsync and FedSat"></svg>
+<div class="lg" id="cv5l"></div>
+</div>
+<div>
+<div class="sl v"><label for="a5">FedAsync mixing α</label><input id="a5" type="range" min="0.05" max="1" step="0.05" value="0.5"><output></output></div>
+<div class="inl" style="margin-top:10px"><label for="sf5">FedAsync staleness discount</label><select id="sf5"><option value="const">constant (none)</option><option value="poly">polynomial, a = 0.5</option><option value="hinge">hinge, a = 0.5, b = 4</option></select></div>
+<div class="inl"><label><input type="checkbox" id="tied5" checked> Data depends on the orbit group (class D only on the rarely seen satellites)</label></div>
+<p class="cap" style="margin:10px 0 2px"><b>Accuracy on each class</b> at the end of the run</p>
+<svg id="cb5" viewBox="0 0 360 190" role="img" aria-label="Accuracy on each class for the three server rules"></svg>
+</div>
+</div>
+<div class="scroll" style="margin-top:10px"><table class="wrap" id="tb5"></table></div>
+<div class="lc" id="lcbox-m5run">
+<p><span class="lk">Try</span>Switch between <b>All 14 days</b> and <b>First 3 days</b>, and compare the three curves and the class bars. Lower <b>FedAsync mixing α</b> to 0.1, try the <b>polynomial</b> and <b>hinge</b> discounts, then turn off <b>Data depends on the orbit group</b>.</p>
+<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="v5"></span></p>
+<p><span class="lk">Takeaway</span>Asynchronous updates are fast but not automatically fair. FedAsync lets the satellites that report most often dominate the model, and discounting stale updates makes that worse when the rarely seen satellites hold unique data. FedSat keeps one share per satellite, so every satellite counts in proportion to its data.</p>
+</div>
+
+<p class="cap"><b>Reading the results.</b> The curves are drawn against hours, because the clock is what contact windows change. FedAsync’s curve is a thin line that jumps at every update; <em>Last 2 days</em> gives its time-weighted mean with the lowest and highest values. <em>Stays ≥ 80% after</em> is the hour at which accuracy reaches 80% and never drops below it again. The best any rule can do on this problem is about 87%.</p>
+<h3 class="sub">All 14 days or the first 3 days</h3>
+<p>The two buttons above the chart answer different questions. <b>All 14 days</b> shows where each rule ends up: the <em>Last 2 days</em> column is the accuracy it settles at. <b>First 3 days</b> shows how fast it reaches that level, and that is where staleness and scheduling make most of their difference. With the defaults, FedSat and synchronous FedAvg both end near 87%, but after the first day FedSat is already near 68% while synchronous FedAvg is still at its starting 25%, because its first round has not ended.</p>
+<p>Why the early days matter most: what makes a stale update wrong is not how many versions old it is but how far the global model has moved since the satellite took its copy. Early on, every update changes W substantially, so a model built on a copy 95 versions old, the typical age of a rarely seen update, started from a quite different model. Later each update barely changes W, so 95 versions back is almost the same model. With the defaults (FedSat, median of contact patterns 1 to 5):</p>
+<div class="scroll"><table class="wrap">
+<tr><th>Part of the run</th><th>How much W changes over 95 versions, relative to its size</th></tr>
+<tr><td>Hours 24–48</td><td>about 51%</td></tr>
+<tr><td>Hours 48–96</td><td>about 30%</td></tr>
+<tr><td>Days 5–7</td><td>about 6.5%</td></tr>
+<tr><td>Week 2</td><td>about 1.8%</td></tr>
+</table></div>
+<p>So the same staleness is a large error on day 2 and almost none in week 2. Both of scheduling’s effects, class D arriving at the first pass and fresher updates, fall in the first days, so scheduling changes when FedSat settles at 80%, not where it ends. The scheduling paper reports its gain the same way, as the time to reach an accuracy. Two cautions. With noisy SGD updates and a fixed learning rate, staleness can also leave a higher final error: asynchronous SGD can converge quickly but to a higher error floor than synchronous SGD (Dutta et al., 2018), which this simulation does not show. And FedAsync’s gap does not close with time, because its problem is how often each satellite reports, not how old its updates are.</p>
+<p class="cap est" style="margin:6px 0 8px;font-style:italic">Not exact: simulated on the lesson’s simple model, shown to illustrate a trend.</p>
+<div class="dv"><b>Developer view</b> <span class="cap">The asynchronous and synchronous runs, and the measures in the table.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def run_async(rule="fedsat", alpha=0.5, sf="const", sa=0.5, sb=4, sched=False, tau=2 / 60, L=5 / 60,
+              tied=True, grare=24, cs=21, H=14 * 24):
+    """At each contact a satellite hands in its finished update (if any), then takes the current model.
+    Without scheduling it trains offline and hands in at a later contact. With scheduling, when training
+    fits inside one pass (tau &lt;= L), it takes the model at the start of the pass, trains while in view and
+    hands in tau later in the same pass. rule: "fedasync", "fedsat" or your own function rule(u, o)."""
+    o = dict(alpha=alpha, sf=sf, sa=sa, sb=sb)
+    d = make_data(tied)
+    c = make_contacts(grare, cs)
+    fn = rule if callable(rule) else RULES[rule]
+    n = sum(len(y) for _, y in d["clients"])
+    W, v = torch.zeros(C, 3), 0
+    latest, pend, log, memory = [W.clone() for _ in range(K)], [None] * K, [], {}
+    pts = [(0.0, accuracy(W, d["test"]))]
+    in_pass = sched and tau &lt;= L
+
+    def hand(p, t):
+        nonlocal W, v
+        u = {"k": p["k"], "group": group(p["k"]), "staleness": v - p["v"], "age_hours": t - p["t"], "w": p["w"].clone(),
+             "base": p["base"].clone(), "W": W.clone(), "latest": [x.clone() for x in latest], "share": len(d["clients"][p["k"]][1]) / n,
+             "visits_per_day": 24 / c["g"][p["k"]], "visits": [24 / g for g in c["g"]], "t": t, "memory": memory}
+        new = fn(u, o)
+        if new is not None:
+            W, v = new.clone(), v + 1
+        latest[p["k"]] = p["w"]
+        log.append({"t": t, "k": p["k"], "staleness": u["staleness"], "age": u["age_hours"], "applied": new is not None})
+        pts.append((t, accuracy(W, d["test"])))
+
+    queue = []                                             # updates finished inside a pass, waiting for their moment
+    for t, k in contact_list(c, H) + [(math.inf, None)]:
+        while queue and queue[0]["ready"] &lt;= t:
+            q = queue.pop(0)
+            hand(q, q["ready"])
+            pend[q["k"]] = None
+        if k is None:
+            break
+        if pend[k] is not None and not pend[k]["in_pass"] and pend[k]["ready"] &lt;= t:
+            hand(pend[k], t)
+            pend[k] = None
+        if pend[k] is None:
+            p = {"k": k, "w": train(W, d["clients"][k]), "v": v, "base": W.clone(), "t": t, "ready": t + tau, "in_pass": in_pass}
+            pend[k] = p
+            if in_pass:
+                j = len(queue)
+                while j &gt; 0 and queue[j - 1]["ready"] &gt; p["ready"]:
+                    j -= 1
+                queue.insert(j, p)
+    return {"pts": pts, "log": log, "W": W, "test": d["test"], "updates": len(log), "versions": v, "contacts": c}
+
+def run_sync(sched=False, tau=2 / 60, L=5 / 60, tied=True, grare=24, cs=21, H=14 * 24, **unused):
+    """Each round every satellite takes the model at its first contact after the round starts and returns its
+    update at the first contact after training (or, with scheduling and tau &lt;= L, at the end of training)."""
+    d = make_data(tied)
+    c = make_contacts(grare, cs)
+    n = sum(len(y) for _, y in d["clients"])
+    W, t0, rounds, log = torch.zeros(C, 3), 0.0, 0, []
+    pts = [(0.0, accuracy(W, d["test"]))]
+    in_pass = sched and tau &lt;= L
+    while True:
+        recv = [first_at(c["g"][k], c["o"][k], t0) for k in range(K)]
+        ret = [recv[k] + tau if in_pass else first_at(c["g"][k], c["o"][k], recv[k] + tau) for k in range(K)]
+        end = max(ret)
+        if end &gt; H:
+            break
+        new = torch.zeros(C, 3)
+        for k in range(K):
+            new = new + len(d["clients"][k][1]) / n * train(W, d["clients"][k])
+            log.append({"t": ret[k], "k": k, "staleness": 0, "age": ret[k] - recv[k], "applied": True})
+        W, rounds, t0 = new, rounds + 1, end
+        pts.append((end, accuracy(W, d["test"])))
+    return {"pts": pts, "log": log, "W": W, "test": d["test"], "updates": len(log), "versions": rounds, "rounds": rounds, "contacts": c}
+
+def hours_to_stay(res, thr):
+    """Hours until test accuracy reaches thr and stays there to the end of the run (None if it never settles)."""
+    t = None
+    for x, a in res["pts"]:
+        if a &gt;= thr:
+            t = x if t is None else t
+        else:
+            t = None
+    return t
+
+def late_window(res, H, win=48):
+    """Accuracy over the last `win` hours of an H-hour run: time-weighted mean, lowest and highest."""
+    a, s, lo, hi, p = H - win, 0.0, 1.0, 0.0, res["pts"]
+    for i, (t, acc) in enumerate(p):
+        t1, t2 = max(a, t), (min(H, p[i + 1][0]) if i + 1 &lt; len(p) else H)
+        if t2 &gt; t1:
+            s, lo, hi = s + acc * (t2 - t1), min(lo, acc), max(hi, acc)
+    return {"mean": s / win, "lo": lo, "hi": hi}</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-run-state"></pre></details></div>
 </section>
 
 <section class="box sec" id="s5" data-lv="2">
@@ -899,7 +900,7 @@ if __name__ == "__main__":
 <div><b>Discounting stale updates backfires</b>A staleness discount gives old updates less weight, which sounds safe. But the stalest updates are exactly the ones from the rarely seen satellites that hold class D. With the polynomial discount class D fell from about 7% to 2%, and with the hinge to 0%. The FedSat paper uses a hinge for FedAsync that does not discount the staleness no satellite can avoid, up to about one orbital period.</div>
 <div><b>One share per satellite</b>FedSat gives every satellite a fixed n<sub>k</sub>/n share of the average. Reporting more often refreshes that share; it does not enlarge it. So FedSat ends near 87%, as waiting for all does, and settles at 80% after about 40 hours instead of 44. With scheduling it settles after about 11 hours, because the rarely seen satellites deliver class D at their first pass instead of their second.</div>
 </div>
-<p class="cap"><b>The effect depends on the data.</b> With the switch off, every update teaches the same mix of classes, so listening mostly to the often-seen satellites costs nothing. FedAsync and FedSat then both reach 80% and stay there after about 2 hours, against about 44 hours when waiting for all. In this toy, asynchrony is a clear win when data is similar everywhere, and a risk when what a satellite holds depends on its orbit.</p>
+<p class="cap"><b>The effect depends on the data.</b> With the switch off, every update teaches the same mix of classes, so listening mostly to the often-seen satellites costs nothing. FedAsync and FedSat then both reach 80% and stay there after about 2 hours, against about 44 hours when waiting for all. In this simulation, asynchrony is a clear win when data is similar everywhere, and a risk when what a satellite holds depends on its orbit.</p>
 </section>
 
 <section class="box sec nw" id="lab" data-lv="2">
@@ -939,8 +940,8 @@ if __name__ == "__main__":
             "swing_median": median([x["hi"] - x["lo"] for x in late]), "hours80": t80,
             "hours80_median": median([math.inf if t is None else t for t in t80]) if len(settled) * 2 &gt; n else None,
             "settled80": len(settled), "class_medians": [median([a[c] for a in ca]) for c in range(C)],
-            "stale_medians": [median([s["staleness"][g] for s in sg]) for g in range(3)],
-            "age_medians": [median([s["age"][g] for s in sg]) for g in range(3)],
+            "stale_medians": [median(v) if v else None for v in ([s["staleness"][g] for s in sg if s["staleness"][g] is not None] for g in range(3))],
+            "age_medians": [median(v) if v else None for v in ([s["age"][g] for s in sg if s["age"][g] is not None] for g in range(3))],
             "updates_median": median([r["updates"] for r in runs])}
 
 def median(a):
@@ -954,7 +955,7 @@ EXPERIMENTS = {
     "sched": [("fedsat", dict(sched=True, tau=m / 60)) for m in (2, 4, 10)],
 
 def experiment(key):
-    return [over_patterns(rule, **setting) for rule, setting in EXPERIMENTS[key]]</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-lab-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab-state"></pre></details></div>
+    return [over_patterns(rule, **setting) for rule, setting in EXPERIMENTS[key]]</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab-state"></pre></details></div>
 </section>
 <p class="go" data-lv="2"><button type="button" class="p" data-go="3" data-jump>Continue to Advanced: Evaluate &amp; Create →</button></p>
 
@@ -985,10 +986,10 @@ def experiment(key):
 <section class="box sec" id="s7" data-lv="3">
 <h2>7 What this demo can and cannot tell you</h2>
 <ul class="cap" style="margin:4px 0 0;padding-left:20px">
-<li>The model is the 12-number classifier of Module 3 on a four-class toy. A deep network can react to stale updates differently; the FedAsync paper found that larger staleness slowed convergence, but that the effect was “not catastrophic”.</li>
+<li>The model is the 12-number classifier of Module 3 on a four-class problem. A deep network can react to stale updates differently; the FedAsync paper found that larger staleness slowed convergence, but that the effect was “not catastrophic”.</li>
 <li>Passes are regular and all last the same time, and the model is assumed to fit inside one pass (Module 2, Lab 4). Real passes vary in length, and links lose packets (Module 2).</li>
 <li>Every satellite needs the same training time. Satellites that train at different speeds are Module 6.</li>
-<li>In this toy FedSat matched synchronous accuracy even with very different revisit gaps. Its convergence proof assumes every satellite has the same altitude, so that all take part equally often, and Matthiesen et al. call properly handling different participation rates an open problem.</li>
+<li>In this simulation FedSat matched synchronous accuracy even with very different revisit gaps. Its convergence proof assumes every satellite has the same altitude, so that all take part equally often, and Matthiesen et al. call properly handling different participation rates an open problem.</li>
 <li>FedAsync’s regularized local problem, its server-side scheduler and its tuning are left out, so this is FedAsync’s mixing rule rather than the whole method.</li>
 <li>Every number in the text is a median over contact patterns 1 to 5 with the default settings; another pattern moves them a little.</li>
 </ul>
@@ -1030,7 +1031,7 @@ def experiment(key):
 </div>
 <div class="scroll" style="margin-top:10px"><table class="wrap" id="sttbl"></table></div>
 <p style="font-size:14px;margin:10px 0 0" id="stbest" role="status"></p>
-<p class="cap est" style="margin:6px 0 0;font-style:italic">Not exact: medians over 5 random contact patterns on a toy problem. The chart shows pattern 1.</p>
+<p class="cap est" style="margin:6px 0 0;font-style:italic">Not exact: medians over 5 random contact patterns on a simplified problem. The chart shows pattern 1.</p>
 <div class="act"><h3><span class="bl">Evaluate</span>Justify your choice</h3>
 <p class="cap" style="margin:0">Pick the design you would recommend and defend it. Nothing is saved; use the button to collect your table and reasoning as text you can copy.</p>
 <label for="stW1" style="font-size:14px;display:block;margin-top:8px"><b>Claim.</b> Which design would you choose for this goal?</label><textarea id="stW1"></textarea>
@@ -1066,8 +1067,8 @@ def over_patterns(rule, n=5, first=21, **setting):
             "swing_median": median([x["hi"] - x["lo"] for x in late]), "hours80": t80,
             "hours80_median": median([math.inf if t is None else t for t in t80]) if len(settled) * 2 &gt; n else None,
             "settled80": len(settled), "class_medians": [median([a[c] for a in ca]) for c in range(C)],
-            "stale_medians": [median([s["staleness"][g] for s in sg]) for g in range(3)],
-            "age_medians": [median([s["age"][g] for s in sg]) for g in range(3)],
+            "stale_medians": [median(v) if v else None for v in ([s["staleness"][g] for s in sg if s["staleness"][g] is not None] for g in range(3))],
+            "age_medians": [median(v) if v else None for v in ([s["age"][g] for s in sg if s["age"][g] is not None] for g in range(3))],
             "updates_median": median([r["updates"] for r in runs])}
 
 def buffered(u, o):
@@ -1079,7 +1080,7 @@ def buffered(u, o):
         return None                                        # keep the model as it is for now
     new = u["W"] + sum(buf) / len(buf)
     u["memory"]["buf"] = []
-    return new</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-st-code"></pre></details><details><summary>Rule used by the latest run</summary><pre id="dv-st-rule"></pre></details><details><summary>Live values of the latest run</summary><pre id="dv-st-state"></pre></details></div>
+    return new</pre></details><details><summary>Rule used by the latest run</summary><pre id="dv-st-rule"></pre></details><details><summary>Live values of the latest run</summary><pre id="dv-st-state"></pre></details></div>
 </section>
 
 <section class="box sec" id="keypoints">
@@ -1090,7 +1091,7 @@ def buffered(u, o):
 <li>An asynchronous server stops waiting. When every satellite holds similar data, that is a large gain: about 2 hours to 80% here, against about 44 when waiting for all.</li>
 <li>When what a satellite holds depends on its orbit, mixing in every arrival (FedAsync) lets the often-seen satellites dominate, and discounting stale updates silences the rarely seen ones further.</li>
 <li>Giving every satellite one fixed share of the average (FedSat) keeps the rarely seen satellites’ data in the model without waiting for them.</li>
-<li>Predictive scheduling uses the orbit’s predictability: take the model at the start of the pass in which you hand in. It removes most staleness for free, but only when training fits inside a pass.</li>
+<li>Predictive scheduling uses the orbit’s predictability: take the model at the start of the pass in which you hand in. It removes most staleness at no extra cost, but only when training fits inside a pass.</li>
 </ul>
 </section>
 
@@ -1128,7 +1129,7 @@ def buffered(u, o):
 <div class="q2" style="margin-top:14px">
 <div><b>5.</b> <span class="bl">Apply</span>Passes last 5 minutes and training takes 8 minutes. What does predictive scheduling change?</div>
 <button type="button" data-m="Right. Scheduling needs the whole training run to fit inside the pass in which the satellite hands in.">Nothing: training does not fit inside a pass, so the satellite still trains between passes</button>
-<button type="button" data-m="Not quite. With 8 minutes of training and 5-minute passes the trick cannot be used at all.">It halves the age of every update</button>
+<button type="button" data-m="Not quite. With 8 minutes of training and 5-minute passes the technique cannot be used at all.">It halves the age of every update</button>
 <button type="button" data-m="Not quite. That happens only when training fits inside the pass.">It makes every update 0 versions stale</button>
 <p class="fb" role="status" style="min-height:44px;margin:10px 0 0;font-size:14px"></p>
 </div>
@@ -1333,7 +1334,7 @@ function dot(col) { return '<span class="dot" style="background:' + cv(col) + '"
 
 /* ---------- developer view ---------- */
 function srcOf() { return Array.prototype.map.call(arguments, function (f) { return f.toString(); }).join('\n\n'); }
-function show(id, obj) { var e = $(id); if (e) e.textContent = typeof obj === 'string' ? obj : JSON.stringify(r3all(obj), null, 2); }
+function show(id, obj) { var e = $(id); if (e) { e.__raw = typeof obj === 'string' ? null : obj; e.textContent = typeof obj === 'string' ? obj : JSON.stringify(r3all(obj), null, 2); } }
 function initDev(code) {                                   // code: { key: [functions shown for that panel] }
   var k; for (k in code) show('dv-' + k + '-code', srcOf.apply(null, code[k]));
   $('dev').onchange = function () { document.body.classList.toggle('dev', this.checked); };
@@ -1663,8 +1664,8 @@ function overPatterns(o, n, first) {
     swingMedian: median(late.map(function (x) { return x.hi - x.lo; })),
     hours80: t80, hours80Median: settled.length * 2 > n ? median(t80.map(function (t) { return t === null ? Infinity : t; })) : null, settled80: settled.length,
     classMedians: [0, 1, 2, 3].map(function (c) { return median(ca.map(function (a) { return a[c]; })); }),
-    staleMedians: [0, 1, 2].map(function (g) { return median(sg.map(function (s) { return s.staleness[g]; })); }),
-    ageMedians: [0, 1, 2].map(function (g) { return median(sg.map(function (s) { return s.age[g]; })); }),
+    staleMedians: [0, 1, 2].map(function (g) { var v = sg.map(function (s) { return s.staleness[g]; }).filter(function (x) { return x !== null; }); return v.length ? median(v) : null; }),
+    ageMedians: [0, 1, 2].map(function (g) { var v = sg.map(function (s) { return s.age[g]; }).filter(function (x) { return x !== null; }); return v.length ? median(v) : null; }),
     updatesMedian: median(runs.map(function (r) { return r.updates; }))
   };
 }
@@ -1702,7 +1703,7 @@ function m5StepData() {
 var M5SAY = [
   function (e) { return '<b>Hour ' + e.tTake.toFixed(1) + '.</b> Satellite S' + (e.k + 1) + ', one of the rarely seen satellites, passes over the ground station and takes the newest model, version ' + e.vTake + '.'; },
   function (e) { return '<b>Training takes 2 minutes.</b> Then the satellite has to wait: it can hand in its update only at its next pass, about ' + Math.round(e.age) + ' hours away.'; },
-  function (e) { return '<b>Meanwhile the server moves on.</b> The other 11 satellites keep handing in updates, and every one of them makes a new version. The grey line counts them.'; },
+  function (e) { return '<b>Meanwhile the server moves on.</b> The other 11 satellites keep handing in updates, and every one of them makes a new version. The gray line counts them.'; },
   function (e) { return '<b>Hour ' + e.t.toFixed(1) + '.</b> S' + (e.k + 1) + ' hands in. The server is at version ' + e.vNow + ', so the update is <b>' + e.s + ' versions stale</b> and about ' + Math.round(e.age) + ' hours old, although training took 2 minutes.'; }
 ];
 function m5DrawStep() {
@@ -1882,7 +1883,7 @@ function m5Early() {
   groups.forEach(function (g) { var h = t[g[0]]; s += ' ' + g.map(nm).join(' and ') + (h <= 72 ? ' settled at 80% after ' + m5Hours(h) + ', inside this window.' : ' settled at 80% only after ' + m5Hours(h) + ', after this window.'); });
   var never = rules.filter(function (r) { return t[r] === null; });
   if (never.length) s += ' ' + never.map(nm).join(' and ') + ' never settled at 80%.';
-  if (Math.abs(f.sync.mean - f.fedsat.mean) < .015) s += ' Over the last two days FedSat and synchronous FedAvg end within about a point of each other, so the first days show how fast a rule gets there and the last days where it ends up.';
+  if (Math.abs(f.sync.mean - f.fedsat.mean) < .015) s += ' Over the last two days FedSat and synchronous FedAvg end within about a point of each other, so the first days show how fast a rule reaches that level and the last days where it ends up.';
   $('v5').textContent = s;
 }
 function m5Sentence() {
@@ -1978,7 +1979,7 @@ function m5Exp(names, list, pickCorrect, verdict, why) {
     series: res.map(function (r, i) { return { name: names[i], col: cols[i], step: true, xend: 336, w: 1.8, pts: r.runs[0].pts }; }),
     chart: { x0: 0, x1: 336, y0: .2, y1: 1, yt: [.25, .5, .75, 1], yfmt: function (y) { return y * 100 + '%'; }, xt: [0, 48, 96, 144, 192, 240, 288, 336], xlab: 'hours (contact pattern 1)', ref: { y: .871, label: 'best possible ≈ 87%' } },
     head: ['Setting', 'Last 2 days', 'Swing', 'Stays ≥ 80% after', 'Class D', 'Rarely seen staleness'],
-    rows: res.map(function (r, i) { return [dot(cols[i]) + names[i], pc(r.lateMedian), (r.swingMedian * 100).toFixed(1) + ' pts', m5Hours(r.hours80Median), pc(r.classMedians[3], 0), r.staleMedians[2].toFixed(1)]; }),
+    rows: res.map(function (r, i) { return [dot(cols[i]) + names[i], pc(r.lateMedian), (r.swingMedian * 100).toFixed(1) + ' pts', m5Hours(r.hours80Median), pc(r.classMedians[3], 0), (r.staleMedians[2] === null ? '–' : r.staleMedians[2].toFixed(1))]; }),
     correct: pickCorrect(res), verdict: verdict(res), why: why,
     live: res.map(function (r, i) { return { setting: names[i], last2daysMedian: r.lateMedian, last2daysByPattern: r.lateMeans, swingMedian: r.swingMedian, staysAt80After: r.hours80, classMedians: r.classMedians, stalenessByGroup: r.staleMedians, updatesMedian: r.updatesMedian }; })
   };
@@ -2058,7 +2059,7 @@ function m5Notes(r, b) {
   n.push('Accuracy: ' + pc(r.lateMedian) + ' over the last two days (median of 5 contact patterns), swinging by ' + (r.swingMedian * 100).toFixed(1) + ' points. The baseline averaged ' + pc(b.lateMedian) + '.');
   n.push('Speed: ' + (r.hours80Median === null ? 'it stayed at 80% or more in only ' + r.settled80 + ' of 5 contact patterns' : 'it reached 80% and stayed there after a median of ' + m5Hours(r.hours80Median)) + ' (baseline: ' + m5Hours(b.hours80Median) + ').');
   n.push('Class D: ' + pc(r.classMedians[3], 0) + (d.tied ? '. With the switch on, class D lives only on the rarely seen satellites, so it shows whether their updates still count.' : '. With the switch off every satellite holds every class.'));
-  n.push('Staleness: the rarely seen satellites’ updates were ' + r.staleMedians[2].toFixed(1) + ' versions stale on average' + (r.rule === 'sync' ? ' (always 0 when the server waits for everyone).' : '.'));
+  n.push(r.staleMedians[2] === null ? 'Staleness: the rarely seen satellites handed in no update in this run.' : 'Staleness: the rarely seen satellites’ updates were ' + r.staleMedians[2].toFixed(1) + ' versions stale on average' + (r.rule === 'sync' ? ' (always 0 when the server waits for everyone).' : '.'));
   if (d.sched && !inPass) n.push('Scheduling: training (' + d.tau + ' min) does not fit inside the pass (' + d.L + ' min), so scheduling changed nothing.');
   if (inPass) n.push('Scheduling: training fits inside the pass, so every update starts from the newest model and is handed in a few minutes later.');
   if (r.rule === 'fedasync' && d.tied) n.push('FedAsync: the often-seen satellites hand in about 83% of the updates, so with data tied to the orbit the model keeps drifting toward A and B.');
@@ -2085,12 +2086,12 @@ function m5Studio() {
   initStudio({
     read: m5Read, baseline: M5BASE, baseName: 'Baseline (synchronous FedAvg)', baseRule: 'sync',
     run: function (d, rule) { return m5RunDesign(d, rule.key === 'custom' ? rule.fn : rule.key); },
-    rules: { sync: { fn: 'sync', src: 'Built-in rule: see runSync in the JavaScript above (wait for every satellite, then average).' },
+    rules: { sync: { fn: 'sync', src: 'Built-in rule: see run_sync in the PyTorch file at the top of the page (wait for every satellite, then average).' },
              fedasync: { fn: 'fedasync', src: fedAsync.toString() + '\n\n' + discount.toString() }, fedsat: { fn: 'fedsat', src: fedSat.toString() } },
     codeArgs: ['u'], examples: M5EX, diff: m5Diff,
     columns: [{ h: 'Last 2 days', f: function (r) { return pc(r.lateMedian); } }, { h: 'Swing', f: function (r) { return (r.swingMedian * 100).toFixed(1) + ' pts'; } },
               { h: 'Stays ≥ 80% after', f: function (r) { return m5Hours(r.hours80Median); } }, { h: 'Class D', f: function (r) { return pc(r.classMedians[3], 0); } },
-              { h: 'Rare staleness', f: function (r) { return r.staleMedians[2].toFixed(1); } }, { h: 'Updates', f: function (r) { return String(r.updatesMedian); } }],
+              { h: 'Rare staleness', f: function (r) { return r.staleMedians[2] === null ? '–' : r.staleMedians[2].toFixed(1); } }, { h: 'Updates', f: function (r) { return String(r.updatesMedian); } }],
     goals: {
       fast: { met: function (r) { var d = r.design; return d.tied && d.tau >= 2 && d.L <= 5 && r.hours80Median !== null && r.classMedians[3] >= .7; },
               cost: function (r) { return r.hours80Median; }, costText: function (r) { return m5Hours(r.hours80Median) + ' to stay at 80%'; } },
@@ -2129,7 +2130,8 @@ initM5();
 
 (function(){
 function el(i){return document.getElementById(i)}
-function J(i){var e=el(i);if(!e)return null;try{return JSON.parse(e.textContent)}catch(x){return null}}
+function RAW(o){if(typeof o==='number')return isFinite(o)?o:String(o);if(Array.isArray(o)||(o&&o.buffer))return Array.prototype.map.call(o,RAW);if(o&&typeof o==='object'){var out={},k;for(k in o)out[k]=RAW(o[k]);return out}return o}
+function J(i){var e=el(i);if(!e)return null;if(e.__raw){try{return JSON.parse(JSON.stringify(RAW(e.__raw)))}catch(x){}}try{return JSON.parse(e.textContent)}catch(x){return null}}
 function LC(out,watch,fn){var o=el(out);if(!o)return;var last=null,pend=false;
 function run(){pend=false;var h=null;try{h=fn()}catch(x){h=null}if(h!=null&&h!==last){last=h;o.innerHTML=h}}
 function sch(){if(!pend){pend=true;setTimeout(run,0)}}
