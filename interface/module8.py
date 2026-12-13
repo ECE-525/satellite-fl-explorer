@@ -205,7 +205,7 @@ body.dev .dv{display:block}
 <main>
 <p style="margin:0 0 6px"><span class="tag">Module 8 of 8 · Live demo</span></p>
 <h1>Split federated learning: when a satellite cannot train the whole model</h1>
-<p class="lede">Module 6 gave slow satellites less work. Split learning goes further: it cuts the network in two, so the satellite runs only the first layers and the ground runs the rest. The images still never leave the satellite, but now something else crosses the link at every training step. This module shows what a cut saves and what it costs, using a real network (VGG-16 on EuroSAT images) for the costs and Module 3’s toy for the learning. Every number you can move is defined.</p>
+<p class="lede">Module 6 gave slow satellites less work. Split learning goes further: it cuts the network in two, so the satellite runs only the first layers and the ground runs the rest. The images still never leave the satellite, but now something else crosses the link at every training step. This module shows what a cut saves and what it costs, using a real network (VGG-16 on EuroSAT images) for the costs and Module 3’s classification problem for the learning. Every number you can move is defined.</p>
 <div id="lvtop"></div>
 <div class="lv" role="group" aria-label="Learning level">
 <button type="button" data-go="1" aria-selected="true"><b>Beginner</b><span>Remember &amp; Understand</span><i id="lvd1"></i></button>
@@ -213,257 +213,14 @@ body.dev .dv{display:block}
 <button type="button" data-go="3" aria-selected="false"><b>Advanced</b><span>Evaluate &amp; Create</span><i id="lvd3"></i></button>
 <button type="button" data-go="0" aria-selected="false"><b>All</b><span>Show every level</span></button>
 </div>
-<div class="devbar"><label><input type="checkbox" id="dev"> Developer view</label><span class="cap" style="margin:0">Shows the code that runs each visualization, a PyTorch version that gives the same results, and the live values.</span></div>
-<section class="box sec obj" data-lv="1">
-<h2>Beginner goals</h2>
-<p class="cap" style="margin:0">The three levels follow Bloom’s Taxonomy. Read sections 1 and 2 and “Why satellites might want this”, then do the short activities at the end of this level.</p>
-<ul>
-<li><span class="bl">Remember</span><b>Define</b> cut layer, smashed data, split learning, SplitFed V1 and V2 and U-shaped split learning, and <b>recall</b> the steps of one split training step.</li>
-<li><span class="bl">Understand</span><b>Explain</b> what moves the computation off the satellite and what then has to cross the link, and <b>contrast</b> split learning with federated learning.</li>
-</ul>
-</section>
-<section class="box sec obj" data-lv="2">
-<h2>Intermediate goals</h2>
-<p class="cap" style="margin:0">Use the cost calculator and the training demo in sections 3 and 4. Each guided experiment asks for a prediction first.</p>
-<ul>
-<li><span class="bl">Apply</span><b>Calculate</b> the smashed data per epoch and the number of images at which a cut sends as much as FedAvg, and <b>predict</b> what the method, the data and the cut change before you <b>use</b> the demos to test it.</li>
-<li><span class="bl">Analyze</span><b>Break down</b> the cost of a cut into computing on board, smashed data and model, and a loss of accuracy into the order in which satellites train.</li>
-</ul>
-</section>
-<section class="box sec obj" data-lv="3">
-<h2>Advanced goals</h2>
-<p class="cap" style="margin:0">Read what else helps and the limits of this demo, then design a training plan for satellites with weak computers. The studio judges every design against FedAvg.</p>
-<ul>
-<li><span class="bl">Create</span><b>Design</b> a method and a cut for a constellation, and <b>write</b> your own rule that picks each satellite’s cut from its computing budget.</li>
-<li><span class="bl">Evaluate</span><b>Compare</b> designs on accuracy, computing on board and link traffic, then <b>justify</b> one with evidence.</li>
-</ul>
-</section>
-
-<nav class="nav" id="nav" aria-label="Module sections"></nav>
-
-<section class="box sec" id="s1" data-lv="1">
-<h2>1 Cutting the network in two</h2>
-<p class="cap" style="margin:0 0 8px">In <b>split learning</b>, introduced by Gupta and Raskar and by Vepakomma et al. in 2018, the network is divided at a <b>cut layer</b>. In the words of Kairouz et al.’s survey, each client computes the forward pass up to the cut layer, and the outputs there, the <b>smashed data</b>, are sent to the server, which completes the computation; the gradients at the cut layer, and only these, are sent back. The raw data never leaves the client. Here the client is a satellite and the server is on the ground.</p>
-<div class="steps" id="splitsteps" role="group" aria-label="Steps"><button type="button" class="st on">1 Forward</button><button type="button" class="st">2 Smashed data down</button><button type="button" class="st">3 Ground finishes</button><button type="button" class="st">4 Gradient up</button><button type="button" class="st">5 Backward</button></div>
-<div class="lc-say"><span class="lk">What you’re seeing</span><p class="say" id="splitsay" role="status"></p></div>
-<svg id="splitfig" style="max-width:720px" viewBox="0 0 560 230" role="img" aria-label="A network split between a satellite and the ground, with smashed data going down and gradients coming up"></svg>
-<div class="ctl"><button type="button" id="splitPrev">Back</button><button type="button" class="p" id="splitNext">Next</button></div>
-<div class="lc" id="lcbox-m8split">
-<p><span class="lk">Try</span>Press <b>Next</b> through the five steps of one training step with a cut.</p>
-<p><span class="lk">Takeaway</span>In a training step the satellite sends neither its images nor its weights: only the activations at the cut go down, and their gradients come back up. The price is that every training step needs the link.</p>
-</div>
-<p class="cap">Two consequences follow at once. The satellite stores and trains only its layers, which can be a small share of the work. But every training step needs an exchange with the ground, so the satellite trains only while the link is up, and the amount sent grows with the number of images. In the simplest form the labels go to the ground too; in <b>U-shaped</b> split learning the last layers and the labels also stay on the client. Smashed data is not the raw image, but it can still reveal information about it, and how much is an open question (Kairouz et al.).</p>
-</section>
-
-<section class="box sec" id="s2" data-lv="1">
-<h2>2 Three ways to train with a cut</h2>
-<p class="cap" style="margin:0 0 8px">With many satellites, the satellites’ parts and the ground’s part have to be combined somehow. Thapa et al. (SplitFed, 2022) compare these:</p>
-<div class="loop l3">
-<div><b>Split learning (taking turns)</b>One satellite at a time trains with the ground; when it is done, it hands its part of the network to the next satellite. Only one client works with the server at any moment, so a round takes about as long as all the satellites’ turns put together.</div>
-<div><b>SplitFed V1</b>All satellites train at once. The ground keeps a separate copy of its part for each satellite; at the end of the round a fed server averages the satellites’ parts and the ground averages its copies, as FedAvg would. When each step uses all of a satellite’s images, as here, it computes exactly what FedAvg computes.</div>
-<div><b>SplitFed V2</b>The satellites train their parts at once and those are averaged, but the ground trains a single copy of its part, satellite after satellite, updating it after each one. It sits between the two others.</div>
-</div>
-<p class="cap">SplitFed’s cost table puts numbers on the trade: per round, federated learning sends the whole model twice (down and back up); split learning sends, for every image, the smashed data down and its gradient up, plus the satellite’s part of the model twice. Section 3 works this out for a real network.</p>
-</section>
-
-<section class="box sec" id="s2b" data-lv="1">
-<h2>Why satellites might want this</h2>
-<div class="loop l2">
-<div><b>Some satellites cannot hold the whole model</b>FedSN (Lin et al.) points out that satellites differ in computing and memory, which can change while they run other tasks, and that under FedAvg a satellite that cannot train the full model simply drops out. Its VGG-16 is about 528 MB, and sending it over a measured Starlink uplink of about 12 Mbps took about 5.9 minutes.</div>
-<div><b>The ground has power to spare</b>The OSGS paper notes that satellites’ computing is limited compared with a ground station’s, which allows only lightweight networks on board. A cut lets the ground do the heavy layers while the images stay in orbit.</div>
-</div>
-</section>
-
-<section class="box sec nw" id="bact" data-lv="1">
-<h2>Recall and explain: check the Beginner level</h2>
-<p class="cap" style="margin:0">Four short activities on sections 1 and 2. Nothing is graded or saved.</p>
-<div class="act"><h3><span class="bl">Remember</span>Match each term to its meaning</h3><div id="bmatch"></div></div>
-<div class="act"><h3><span class="bl">Remember</span>Put one split training step in order</h3><div id="border"></div></div>
-<div class="act"><h3><span class="bl">Understand</span>Federated learning, split learning, or both?</h3><div id="bclass"></div></div>
-<div class="act"><h3><span class="bl">Understand</span>Explain it in your own words</h3><label for="bown" style="font-size:14px">A classmate asks: “If split learning moves most of the work to the ground, why not always use it on satellites?” Write two or three sentences, then compare.</label>
-<textarea id="bown" placeholder="Type your explanation here"></textarea>
-<div class="ctl"><button type="button" id="bshow">Compare with a model answer</button></div>
-<div id="bmodel" hidden>
-<p style="font-size:14px;margin:10px 0 4px"><b>A model answer.</b> Split learning does take computing and memory off the satellite, and the images stay on board. But every training step needs an exchange with the ground: the smashed data goes down and its gradient comes back up. So the satellite can train only while it is in contact, and the traffic grows with the number of images; early cuts can even send more than the images themselves. When satellites take turns, the shared model also forgets what earlier satellites taught it if their data differs. Whether it pays depends on the cut, the data and the links.</p>
-<p class="cap" style="margin:0">Check your version against it:</p>
-<div class="inl" style="flex-direction:column;align-items:flex-start">
-<label><input type="checkbox"> I said it saves computing and memory on board.</label>
-<label><input type="checkbox"> I said it needs the link at every step, and traffic grows with the number of images.</label>
-<label><input type="checkbox"> I mentioned forgetting when satellites take turns on different data.</label>
-</div>
-</div>
-</div>
-</section>
-<p class="go" data-lv="1"><button type="button" class="p" data-go="2" data-jump>Continue to Intermediate: Apply &amp; Analyze →</button></p>
-
-<section class="box sec nw" id="s3" data-lv="2">
-<h2>3 What a cut costs</h2>
-<p class="cap" style="margin:0 0 8px">The network is VGG-16 (Simonyan and Zisserman, 2015): 13 convolution layers of 3 × 3 filters in five blocks, each block ending in a 2 × 2 max-pool. The images are EuroSAT’s 64 × 64 RGB images of Sentinel-2 scenes in 10 land-cover classes (27,000 images in all; Helber et al.), so the classifier is resized to 2048 → 4096 → 4096 → 10. That gives about 39.9 million parameters, 160 MB at 32 bits, and about 2.6 billion operations for one image’s forward pass. The defaults split EuroSAT over 12 satellites (2,250 images each) and use Module 2’s links: 15 Mbps up to the satellite, 111 Mbps down.</p>
-<svg id="netfig" style="max-width:760px" viewBox="0 0 560 120" role="img" aria-label="The parts of VGG-16 and where the cut is"></svg>
-<p style="font-size:14px;margin:4px 0 8px"><b id="cutname"></b></p>
-<div class="stats five" id="calcst"></div>
-<div class="two" style="margin-top:10px">
-<div>
-<div class="sl v"><label for="cut8">Cut</label><input id="cut8" type="range" min="1" max="8" step="1" value="3"><output></output></div>
-<div class="sl v"><label for="n8">Images per satellite</label><input id="n8" type="range" min="250" max="10000" step="250" value="2250"><output></output></div>
-<div class="sl v"><label for="u8">Uplink (to the satellite)</label><input id="u8" type="range" min="1" max="200" step="1" value="15"><output></output></div>
-<div class="sl v"><label for="r8">Downlink (to the ground)</label><input id="r8" type="range" min="11" max="2001" step="10" value="111"><output></output></div>
-<p class="cap" style="margin:6px 0 2px"><b>One epoch for one satellite</b></p>
-<svg id="calcb" viewBox="0 0 360 110" role="img" aria-label="Data over the link per epoch for FedAvg, the chosen cut, and the raw images"></svg>
-</div>
-<div>
-<svg id="calcl" viewBox="0 0 360 200" role="img" aria-label="Data per epoch against images per satellite"></svg><div class="lg" id="calcll"></div>
-<div class="lc" id="lcbox-m8cost">
-<p><span class="lk">Try</span>Move the <b>Cut</b> from block 1 all the way to the right (no cut, which is FedAvg), then drag <b>Images per satellite</b> above and below the break-even point.</p>
-<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="calcv"></span></p>
-<p><span class="lk">Takeaway</span>A cut trades computation for traffic. An early cut leaves little work on the satellite but sends large smashed data for every image, while FedAvg’s traffic depends only on the size of the model. So split learning saves traffic only for satellites with few images.</p>
-</div>
-
-</div>
-</div>
-<p class="cap"><b>How it is counted.</b> Operations are forward-pass multiply-adds counted twice, for the convolution and fully connected layers; the backward pass costs roughly in proportion, so the shares hold for training. Smashed data and gradients are 32-bit numbers; the satellite’s part of the model also goes down and back up once per epoch, as in SplitFed’s table. FedAvg sends the whole model down and up once per epoch. “Images, once” is the raw 8-bit images sent down a single time. These are the same sizes a PyTorch model with these layers reports (developer view).</p>
-<p class="cap"><b>A fair comparison.</b> For this small labelled set, sending the images down once is cheap. Federated and split learning pay off when the raw data is far larger, as Module 2 showed for the terabytes a satellite collects, or when it has to stay on board.</p>
-<div class="dv"><b>Developer view</b> <span class="cap">The VGG-16 model, measured layer by layer, and the cost of one epoch at a cut.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def vgg16_eurosat():
-    """VGG-16's 13 convolution layers (3 x 3, padding 1) and five max-pools, with the classifier resized for
-    64 x 64 inputs and 10 classes: 2048 -&gt; 4096 -&gt; 4096 -&gt; 10."""
-    layers, ch = [], 3
-    for v in VGG:
-        if v == "M":
-            layers.append(nn.MaxPool2d(2, 2))
-        else:
-            layers += [nn.Conv2d(ch, v, 3, padding=1), nn.ReLU()]
-            ch = v
-    layers += [nn.Flatten(), nn.Linear(2048, 4096), nn.ReLU(), nn.Linear(4096, 4096), nn.ReLU(), nn.Linear(4096, 10)]
-    return nn.Sequential(*layers)
-
-def vgg_cuts():
-    """Measure the model: at each cut, the values per image, the parameters before it and the forward FLOPs before it
-    (2 per multiply-add, convolutions and linear layers). Cut 0 is the raw image, 8 the whole network."""
-    model = vgg16_eurosat()
-    x = torch.zeros(1, 3, 64, 64)
-    params, flops, cuts, block, fc = 0, 0, [{"name": "raw images", "out": 64 * 64 * 3, "params": 0, "flops": 0}], 0, 0
-    for layer in model:
-        y = layer(x)
-        if isinstance(layer, nn.Conv2d):
-            params += sum(p.numel() for p in layer.parameters())
-            flops += 2 * layer.in_channels * layer.out_channels * 9 * y.shape[2] * y.shape[3]
-        if isinstance(layer, nn.Linear):
-            params += sum(p.numel() for p in layer.parameters())
-            flops += 2 * layer.in_features * layer.out_features
-            fc += 1
-            cuts.append({"name": "after FC%d" % fc if fc &lt; 3 else "whole network", "out": y.numel(), "params": params, "flops": flops})
-        if isinstance(layer, nn.MaxPool2d):
-            block += 1
-            cuts.append({"name": "after block %d" % block, "out": y.numel(), "params": params, "flops": flops})
-        x = y
-    return cuts
-
-def cut_cost(c, n, U=15, R=111, cuts=None):
-    """Bytes and link minutes for one epoch of one satellite with n images, cut at index c (Mbps links).
-    c = 8: FedAvg, the whole model up and back. c = 0: the raw images down once (8 bits per value).
-    Otherwise (SplitFed's cost table): smashed data down and its gradient up for every image at 32 bits,
-    and the satellite's part of the model both ways once per epoch."""
-    cuts = cuts or vgg_cuts()
-    cut, full = cuts[c], cuts[8]
-    W = full["params"] * 4
-    if c == 8:
-        to_sat, to_ground = W, W
-    elif c == 0:
-        to_sat, to_ground = 0, n * cut["out"]
-    else:
-        act, part = n * cut["out"] * 4, cut["params"] * 4
-        to_ground, to_sat = act + part, act + part
-    return {"cut": cut["name"], "sat_share": cut["flops"] / full["flops"], "sat_params_MB": cut["params"] * 4 / 1e6,
-            "total_MB": (to_ground + to_sat) / 1e6, "link_minutes": (to_ground * 8 / (R * 1e6) + to_sat * 8 / (U * 1e6)) / 60,
-            "break_even_images": (full["params"] - cut["params"]) / cut["out"] if 0 &lt; c &lt; 8 else None}</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-cost-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-cost-state"></pre></details></div>
-</section>
-
-<section class="box sec nw" id="s4" data-lv="2">
-<h2>4 Train with a cut</h2>
-<p class="cap" style="margin:0 0 8px">Now the learning. A real VGG-16 is too slow for a browser, so this uses a two-layer version of Module 3’s toy: the satellite holds the first layer (8 tanh units, 24 weights), the ground holds the second (36 weights), and the cut is between them. Twelve satellites hold 50 images each; every round, each trains E = 20 full-batch steps with η = 0.5. With the switch on each satellite holds one class, as in Modules 4 to 6. Split learning is measured after every satellite’s turn, the others after every round.</p>
-<div class="two">
-<div><svg id="cv8" viewBox="0 0 360 200" role="img" aria-label="Test accuracy over rounds for FedAvg, SplitFed V2 and split learning"></svg><div class="lg" id="cv8l"></div>
-<div class="inl"><label><input type="checkbox" id="tied8" checked> Each satellite holds one class (off: a random mix)</label></div></div>
-<div><p class="cap" style="margin:0 0 2px"><b>Accuracy on each class</b> after the last round</p><svg id="cb8" viewBox="0 0 360 190" role="img" aria-label="Accuracy on each class for the three methods"></svg></div>
-</div>
-<div class="scroll" style="margin-top:10px"><table class="wrap" id="tb8"></table></div>
-<div class="lc" id="lcbox-m8run">
-<p><span class="lk">Try</span>Compare the curves and the class bars, then turn off <b>Each satellite holds one class</b>.</p>
-<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="v8"></span></p>
-<p><span class="lk">Takeaway</span>Methods that average copies trained in parallel (FedAvg and SplitFed V1) behave alike. Methods where satellites take turns on one shared model (split learning), or share one ground part (SplitFed V2), are pulled toward whichever satellite trained last, which hurts when each satellite holds different data.</p>
-</div>
-
-<p class="cap est" style="margin:6px 0 8px;font-style:italic">Not exact: a tiny network on a toy problem, shown to illustrate a trend.</p>
-<div class="dv"><b>Developer view</b> <span class="cap">One split training step, and the three ways of training with the cut.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def client_forward(A, X):
-    """Satellite: the smashed data h = tanh(A · (x, y, 1)), one row per image."""
-    return torch.tanh(X @ A.T)
-
-def server_step(B, H, y, lr=LR):
-    """Ground: finish the forward pass, take the loss, update B, and return the gradient at the cut."""
-    H = H.detach().requires_grad_(True)
-    B = B.clone().requires_grad_(True)
-    logits = torch.cat([H, torch.ones(len(H), 1)], dim=1) @ B.T
-    gB, gH = torch.autograd.grad(F.cross_entropy(logits, y), (B, H))
-    return (B - lr * gB).detach(), gH
-
-def client_backward(A, X, gH, lr=LR):
-    """Satellite: back-propagate the gradient at the cut through its own layer, and update A."""
-    A = A.clone().requires_grad_(True)
-    gA, = torch.autograd.grad(client_forward(A, X), A, grad_outputs=gH)
-    return (A - lr * gA).detach()
-
-def split_step(net, data, lr=LR):
-    """One step on one satellite's images: forward to the cut, smashed data down, gradient up, backward."""
-    X, y = data
-    H = client_forward(net["A"], X)
-    B, gH = server_step(net["B"], H, y, lr)
-    return {"A": client_backward(net["A"], X, gH, lr), "B": B}
-
-def run_split(method="fl", tied=True, R=20, E=20):
-    """method: "fl" (FedAvg) and "sfl1" (SplitFed V1, the same computation split at the cut), "sfl2" (SplitFed V2:
-    the ground part trained satellite after satellite) or "sl" (split learning: satellites take turns)."""
-    d = make_data(tied)
-    net, order_rng = init_net(5), rng(99)
-    pts = [(0, accuracy(net, d["test"]))]
-    allpts = [pts[0]]
-    for r in range(1, R + 1):
-        order = turn_order(order_rng)
-        if method in ("fl", "sfl1"):
-            loc = []
-            for k in order:
-                x = {"A": net["A"].clone(), "B": net["B"].clone()}
-                for _ in range(E):
-                    x = split_step(x, d["clients"][k])
-                loc.append(x)
-            net = {"A": sum(x["A"] for x in loc) / len(loc), "B": sum(x["B"] for x in loc) / len(loc)}
-        elif method == "sl":
-            for i, k in enumerate(order):
-                for _ in range(E):
-                    net = split_step(net, d["clients"][k])
-                allpts.append((r - 1 + (i + 1) / K, accuracy(net, d["test"])))
-        else:
-            B, As = net["B"].clone(), []
-            for k in order:
-                A = net["A"].clone()
-                X, y = d["clients"][k]
-                for _ in range(E):
-                    H = client_forward(A, X)
-                    B, gH = server_step(B, H, y)
-                    A = client_backward(A, X, gH)
-                As.append(A)
-            net = {"A": sum(As) / len(As), "B": B}
-        pts.append((r, accuracy(net, d["test"])))
-        if method != "sl":
-            allpts.append(pts[-1])
-    last = [a for _, a in pts[-5:]]
-    low = min(a for t, a in allpts if t &gt; R - 5)
-    return {"pts": pts, "all": allpts, "net": net, "final": pts[R][1], "late": sum(last) / len(last), "low": low, "classes": class_accuracy(net, d["test"])}</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-run-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-run-state"></pre></details><details><summary>Complete PyTorch file for this module: save it as module8_pytorch.py and run it</summary><pre>"""Module 8 (split federated learning) in PyTorch: the same toy network, the same ways of training it
+<div class="devbar"><label><input type="checkbox" id="dev"> Developer view</label><span class="cap" style="margin:0">Shows PyTorch code that gives the same results as each visualization, and the live values.</span></div>
+<div class="dv"><b>Developer view</b> <span class="cap">The whole module as one PyTorch file. Running it prints the same numbers as the visualizations on this page.</span><details><summary>Complete PyTorch file for this module: save it as module8_pytorch.py and run it</summary><pre>"""Module 8 (split federated learning) in PyTorch: the same small network, the same ways of training it
 with a cut, and the same cost figures for VGG-16 on EuroSAT as the visualizations on the Module 8 page.
 
 Run it with:  python module8_pytorch.py
 Needs only PyTorch (pip install torch). Everything uses float64 so the numbers match the page,
 which computes in JavaScript double precision. The VGG-16 sizes are measured from a real PyTorch
-model with the same layers; the toy's accuracies come out identical, and its weights agree to
+model with the same layers; the small network's accuracies come out identical, and its weights agree to
 about 1e-13, because the browser and Python round tanh, exp and log differently in the last bit.
 """
 import math
@@ -521,7 +278,7 @@ def make_data(tied):
     return {"clients": clients, "test": as_xy([point(i % C, rt) for i in range(1000)])}
 
 
-# --- the toy network, cut between its two layers ---
+# --- the small network, cut between its two layers ---
 def init_net(seed=5):
     """A: the satellite's layer (HID x 3); B: the ground's layer (4 x (HID + 1)), drawn as on the page."""
     r = rng(seed)
@@ -695,43 +452,212 @@ if __name__ == "__main__":
             print("Section 4, tied=%s, %-4s final %.1f%% | last 5 rounds %.1f%% | lowest %.1f%%" % (tied, m, r["final"] * 100, r["late"] * 100, r["low"] * 100))
     print("Studio example, budgets 1 / 0.65 / 0.35:", [deepest_affordable({"budget": b}, cuts) for b in (1, 0.65, 0.35)])
 </pre></details></div>
+<section class="box sec obj" data-lv="1">
+<h2>Beginner goals</h2>
+<p class="cap" style="margin:0">The three levels follow Bloom’s Taxonomy. Read sections 1 and 2 and “Why satellites might want this”, then do the short activities at the end of this level.</p>
+<ul>
+<li><span class="bl">Remember</span><b>Define</b> cut layer, smashed data, split learning, SplitFed V1 and V2 and U-shaped split learning, and <b>recall</b> the steps of one split training step.</li>
+<li><span class="bl">Understand</span><b>Explain</b> what moves the computation off the satellite and what then has to cross the link, and <b>contrast</b> split learning with federated learning.</li>
+</ul>
+</section>
+<section class="box sec obj" data-lv="2">
+<h2>Intermediate goals</h2>
+<p class="cap" style="margin:0">Use the cost calculator and the training demo in sections 3 and 4. Each guided experiment asks for a prediction first.</p>
+<ul>
+<li><span class="bl">Apply</span><b>Calculate</b> the smashed data per epoch and the number of images at which a cut sends as much as FedAvg, and <b>predict</b> what the method, the data and the cut change before you <b>use</b> the demos to test it.</li>
+<li><span class="bl">Analyze</span><b>Break down</b> the cost of a cut into computing on board, smashed data and model, and a loss of accuracy into the order in which satellites train.</li>
+</ul>
+</section>
+<section class="box sec obj" data-lv="3">
+<h2>Advanced goals</h2>
+<p class="cap" style="margin:0">Read what else helps and the limits of this demo, then design a training plan for satellites with weak computers. The studio judges every design against FedAvg.</p>
+<ul>
+<li><span class="bl">Create</span><b>Design</b> a method and a cut for a constellation, and <b>write</b> your own rule that picks each satellite’s cut from its computing budget.</li>
+<li><span class="bl">Evaluate</span><b>Compare</b> designs on accuracy, computing on board and link traffic, then <b>justify</b> one with evidence.</li>
+</ul>
 </section>
 
-<section class="box sec" id="s5" data-lv="2">
-<h2>5 What the results show</h2>
+<nav class="nav" id="nav" aria-label="Module sections"></nav>
+
+<section class="box sec" id="s1" data-lv="1">
+<h2>1 Cutting the network in two</h2>
+<p class="cap" style="margin:0 0 8px">In <b>split learning</b>, introduced by Gupta and Raskar and by Vepakomma et al. in 2018, the network is divided at a <b>cut layer</b>. In the words of Kairouz et al.’s survey, each client computes the forward pass up to the cut layer, and the outputs there, the <b>smashed data</b>, are sent to the server, which completes the computation; the gradients at the cut layer, and only these, are sent back. The raw data never leaves the client. Here the client is a satellite and the server is on the ground.</p>
+<div class="steps" id="splitsteps" role="group" aria-label="Steps"><button type="button" class="st on">1 Forward</button><button type="button" class="st">2 Smashed data down</button><button type="button" class="st">3 Ground finishes</button><button type="button" class="st">4 Gradient up</button><button type="button" class="st">5 Backward</button></div>
+<div class="lc-say"><span class="lk">What you’re seeing</span><p class="say" id="splitsay" role="status"></p></div>
+<svg id="splitfig" style="max-width:720px" viewBox="0 0 560 230" role="img" aria-label="A network split between a satellite and the ground, with smashed data going down and gradients coming up"></svg>
+<div class="ctl"><button type="button" id="splitPrev">Back</button><button type="button" class="p" id="splitNext">Next</button></div>
+<div class="lc" id="lcbox-m8split">
+<p><span class="lk">Try</span>Press <b>Next</b> through the five steps of one training step with a cut.</p>
+<p><span class="lk">Takeaway</span>In a training step the satellite sends neither its images nor its weights: only the activations at the cut go down, and their gradients come back up. The price is that every training step needs the link.</p>
+</div>
+<p class="cap">Two consequences follow at once. The satellite stores and trains only its layers, which can be a small share of the work. But every training step needs an exchange with the ground, so the satellite trains only while the link is up, and the amount sent grows with the number of images. In the simplest form the labels go to the ground too; in <b>U-shaped</b> split learning the last layers and the labels also stay on the client. Smashed data is not the raw image, but it can still reveal information about it, and how much is an open question (Kairouz et al., 2021).</p>
+</section>
+
+<section class="box sec" id="s2" data-lv="1">
+<h2>2 Three ways to train with a cut</h2>
+<p class="cap" style="margin:0 0 8px">With many satellites, the satellites’ parts and the ground’s part have to be combined somehow. Thapa et al. (SplitFed, 2022) compare these:</p>
+<div class="loop l3">
+<div><b>Split learning (taking turns)</b>One satellite at a time trains with the ground; when it is done, it hands its part of the network to the next satellite. Only one client works with the server at any moment, so a round takes about as long as all the satellites’ turns put together.</div>
+<div><b>SplitFed V1</b>All satellites train at once. The ground keeps a separate copy of its part for each satellite; at the end of the round a fed server averages the satellites’ parts and the ground averages its copies, as FedAvg would. When each step uses all of a satellite’s images, as here, it computes exactly what FedAvg computes.</div>
+<div><b>SplitFed V2</b>The satellites train their parts at once and those are averaged, but the ground trains a single copy of its part, satellite after satellite, updating it after each one. It sits between the two others.</div>
+</div>
+<p class="cap">SplitFed’s cost table puts numbers on the trade: per round, federated learning sends the whole model twice (down and back up); split learning sends, for every image, the smashed data down and its gradient up, plus the satellite’s part of the model twice. Section 3 works this out for a real network.</p>
+</section>
+
+<section class="box sec" id="s2b" data-lv="1">
+<h2>Why satellites might want this</h2>
 <div class="loop l2">
-<div><b>Early cuts send more than the images</b>After block 1 each 64 × 64 image becomes 64 feature maps of 32 × 32, about 262 KB at 32 bits, twenty times the 12 KB raw image. For 2,250 images that is about 1.2 GB per epoch, against 319 MB for FedAvg, and the satellite still does 12% of the work.</div>
-<div><b>Deeper cuts send less, but compute more on board</b>After block 3 the satellite does 60% of the work and sends 309 MB; after block 5, 98% and 155 MB. Each cut has a break-even number of images: above it, split learning sends more than FedAvg (about 2,300 images for block 3, about 600 for block 1).</div>
-<div><b>Taking turns forgets</b>With each satellite holding one class, split learning averaged about 70% over the last 5 rounds and dropped to about 55% within a round, against 86% for FedAvg. Gao et al. found split learning “very sensitive to non-IID data” and saw it forget part of what it had learned.</div>
-<div><b>Averaging protects</b>SplitFed V1 computes FedAvg’s result with the same cut, so it keeps 86%. SplitFed V2 averaged about 80%, dipping to about 77%, because its ground part is still trained in turns. With mixed data all three end within about 3 points.</div>
+<div><b>Some satellites cannot hold the whole model</b>FedSN (Lin et al., 2023) points out that satellites differ in computing and memory, which can change while they run other tasks, and that under FedAvg a satellite that cannot train the full model simply drops out. Its VGG-16 is about 528 MB, and sending it over a measured Starlink uplink of about 12 Mbps took about 5.9 minutes.</div>
+<div><b>The ground has power to spare</b>The OSGS paper notes that satellites’ computing is limited compared with a ground station’s, which allows only lightweight networks on board. A cut lets the ground do the heavy layers while the images stay in orbit.</div>
 </div>
 </section>
 
-<section class="box sec nw" id="lab" data-lv="2">
-<h2>Guided experiments: predict, run, compare</h2>
-<p class="cap" style="margin:0">Two experiments train the toy network (20 rounds, E = 20); one uses the VGG-16 cost model with 2,250 images per satellite and Module 2’s links.</p>
-<div class="act"><h3><span class="bl">Apply</span>Calculate by hand</h3><div class="inl qn"><label for="q1">VGG-16 on 64 × 64 images, cut after block 3 (256 channels of 8 × 8, 32-bit values). How many megabytes of smashed data and gradients cross the link per epoch for 1,000 images? Ignore the model part.</label><input id="q1" type="number" step="any" inputmode="decimal"> MB <button type="button" id="q1b">Check</button></div>
-<p class="cap" id="q1f" role="status"></p>
-<div class="inl qn"><label for="q2">FedAvg sends the 160 MB model down and back up each epoch (320 MB). Ignoring the satellite’s part of the model, above how many images does a cut after block 3 send more than FedAvg?</label><input id="q2" type="number" step="any" inputmode="decimal"> images <button type="button" id="q2b">Check</button></div>
-<p class="cap" id="q2f" role="status"></p>
+<section class="box sec nw" id="bact" data-lv="1">
+<h2>Recall and explain: check the Beginner level</h2>
+<p class="cap" style="margin:0">Four short activities on sections 1 and 2. Nothing is graded or saved.</p>
+<div class="act"><h3><span class="bl">Remember</span>Match each term to its meaning</h3><div id="bmatch"></div></div>
+<div class="act"><h3><span class="bl">Remember</span>Put one split training step in order</h3><div id="border"></div></div>
+<div class="act"><h3><span class="bl">Understand</span>Federated learning, split learning, or both?</h3><div id="bclass"></div></div>
+<div class="act"><h3><span class="bl">Understand</span>Explain it in your own words</h3><label for="bown" style="font-size:14px">A classmate asks: “If split learning moves most of the work to the ground, why not always use it on satellites?” Write two or three sentences, then compare.</label>
+<textarea id="bown" placeholder="Type your explanation here"></textarea>
+<div class="ctl"><button type="button" id="bshow">Compare with a model answer</button></div>
+<div id="bmodel" hidden>
+<p style="font-size:14px;margin:10px 0 4px"><b>A model answer.</b> Split learning does take computing and memory off the satellite, and the images stay on board. But every training step needs an exchange with the ground: the smashed data goes down and its gradient comes back up. So the satellite can train only while it is in contact, and the traffic grows with the number of images; early cuts can even send more than the images themselves. When satellites take turns, the shared model also forgets what earlier satellites taught it if their data differs. Whether it pays depends on the cut, the data and the links.</p>
+<p class="cap" style="margin:0">Check your version against it:</p>
+<div class="inl" style="flex-direction:column;align-items:flex-start">
+<label><input type="checkbox"> I said it saves computing and memory on board.</label>
+<label><input type="checkbox"> I said it needs the link at every step, and traffic grows with the number of images.</label>
+<label><input type="checkbox"> I mentioned forgetting when satellites take turns on different data.</label>
 </div>
-<div class="act"><h3><span class="bl">Apply</span><span class="bl">Analyze</span>Change one setting and explain the result</h3><div class="inl"><label for="labp">Experiment</label><select id="labp"><option value="methods">Each satellite holds one class: FedAvg, SplitFed V2, split learning</option><option value="mix">Mixed data: the same three methods</option><option value="cuts">VGG-16: cut after block 1, 3 or 5</option></select></div>
-<p style="font-size:14px;margin:10px 0 0"><b>Predict first.</b> <span id="labq"></span></p>
-<div class="inl" id="labopts" role="radiogroup" aria-label="Your prediction"></div>
-<div class="ctl"><button type="button" class="p" id="labrun">Run the experiment</button></div>
-<p class="cap noc" id="labmsg" role="status"></p>
-<div id="labout" hidden>
+</div>
+</div>
+</section>
+<p class="go" data-lv="1"><button type="button" class="p" data-go="2" data-jump>Continue to Intermediate: Apply &amp; Analyze →</button></p>
+
+<section class="box sec nw" id="s3" data-lv="2">
+<h2>3 What a cut costs</h2>
+<p class="cap" style="margin:0 0 8px">The network is VGG-16 (Simonyan and Zisserman, 2015): 13 convolution layers of 3 × 3 filters in five blocks, each block ending in a 2 × 2 max-pool. The images are EuroSAT’s 64 × 64 RGB images of Sentinel-2 scenes in 10 land-cover classes (27,000 images in all; Helber et al., 2019), so the classifier is resized to 2048 → 4096 → 4096 → 10. That gives about 39.9 million parameters, 160 MB at 32 bits, and about 2.6 billion operations for one image’s forward pass. The defaults split EuroSAT over 12 satellites (2,250 images each) and use Module 2’s links: 15 Mbps up to the satellite, 111 Mbps down.</p>
+<svg id="netfig" style="max-width:760px" viewBox="0 0 560 120" role="img" aria-label="The parts of VGG-16 and where the cut is"></svg>
+<p style="font-size:14px;margin:4px 0 8px"><b id="cutname"></b></p>
+<div class="stats five" id="calcst"></div>
 <div class="two" style="margin-top:10px">
-<div><svg id="labc" viewBox="0 0 360 200" role="img" aria-label="Chart of the experiment results"></svg><div class="lg" id="labl"></div></div>
-<div><div class="scroll"><table class="wrap" id="labtbl"></table></div>
-<p style="font-size:14px;margin:10px 0 0" id="labver" role="status"></p></div>
+<div>
+<div class="sl v"><label for="cut8">Cut</label><input id="cut8" type="range" min="1" max="8" step="1" value="3"><output></output></div>
+<div class="sl v"><label for="n8">Images per satellite</label><input id="n8" type="range" min="250" max="10000" step="250" value="2250"><output></output></div>
+<div class="sl v"><label for="u8">Uplink (to the satellite)</label><input id="u8" type="range" min="1" max="200" step="1" value="15"><output></output></div>
+<div class="sl v"><label for="r8">Downlink (to the ground)</label><input id="r8" type="range" min="11" max="2001" step="10" value="111"><output></output></div>
+<p class="cap" style="margin:6px 0 2px"><b>One epoch for one satellite</b></p>
+<svg id="calcb" viewBox="0 0 360 110" role="img" aria-label="Data over the link per epoch for FedAvg, the chosen cut, and the raw images"></svg>
 </div>
-<p class="cap"><b>Why.</b> <span id="labwhy"></span></p>
-<p class="cap est" style="margin:2px 0 0;font-style:italic">Not exact: simulated on the lesson’s simple model, shown to illustrate a trend.</p>
+<div>
+<svg id="calcl" viewBox="0 0 360 200" role="img" aria-label="Data per epoch against images per satellite"></svg><div class="lg" id="calcll"></div>
+<div class="lc" id="lcbox-m8cost">
+<p><span class="lk">Try</span>Move the <b>Cut</b> from block 1 all the way to the right (no cut, which is FedAvg), then drag <b>Images per satellite</b> above and below the break-even point.</p>
+<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="calcv"></span></p>
+<p><span class="lk">Takeaway</span>A cut trades computation for traffic. An early cut leaves little work on the satellite but sends large smashed data for every image, while FedAvg’s traffic depends only on the size of the model. So split learning saves traffic only for satellites with few images.</p>
+</div>
+
 </div>
 </div>
-<div class="act"><h3><span class="bl">Analyze</span>Break the result down into its causes</h3><div id="bill"></div></div>
-<div class="dv"><b>Developer view</b> <span class="cap">The experiment runner for the toy network (the cost experiment calls cutCost directly).</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def run_split(method="fl", tied=True, R=20, E=20):
+<p class="cap"><b>How it is counted.</b> Operations are forward-pass multiply-adds counted twice, for the convolution and fully connected layers; the backward pass costs roughly in proportion, so the shares hold for training. Smashed data and gradients are 32-bit numbers; the satellite’s part of the model also goes down and back up once per epoch, as in SplitFed’s table. FedAvg sends the whole model down and up once per epoch. “Images, once” is the raw 8-bit images sent down a single time. These are the same sizes a PyTorch model with these layers reports (developer view).</p>
+<p class="cap"><b>A fair comparison.</b> For this small labeled set, sending the images down once is cheap. Federated and split learning pay off when the raw data is far larger, as Module 2 showed for the terabytes a satellite collects, or when it has to stay on board.</p>
+<div class="dv"><b>Developer view</b> <span class="cap">The VGG-16 model, measured layer by layer, and the cost of one epoch at a cut.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def vgg16_eurosat():
+    """VGG-16's 13 convolution layers (3 x 3, padding 1) and five max-pools, with the classifier resized for
+    64 x 64 inputs and 10 classes: 2048 -&gt; 4096 -&gt; 4096 -&gt; 10."""
+    layers, ch = [], 3
+    for v in VGG:
+        if v == "M":
+            layers.append(nn.MaxPool2d(2, 2))
+        else:
+            layers += [nn.Conv2d(ch, v, 3, padding=1), nn.ReLU()]
+            ch = v
+    layers += [nn.Flatten(), nn.Linear(2048, 4096), nn.ReLU(), nn.Linear(4096, 4096), nn.ReLU(), nn.Linear(4096, 10)]
+    return nn.Sequential(*layers)
+
+def vgg_cuts():
+    """Measure the model: at each cut, the values per image, the parameters before it and the forward FLOPs before it
+    (2 per multiply-add, convolutions and linear layers). Cut 0 is the raw image, 8 the whole network."""
+    model = vgg16_eurosat()
+    x = torch.zeros(1, 3, 64, 64)
+    params, flops, cuts, block, fc = 0, 0, [{"name": "raw images", "out": 64 * 64 * 3, "params": 0, "flops": 0}], 0, 0
+    for layer in model:
+        y = layer(x)
+        if isinstance(layer, nn.Conv2d):
+            params += sum(p.numel() for p in layer.parameters())
+            flops += 2 * layer.in_channels * layer.out_channels * 9 * y.shape[2] * y.shape[3]
+        if isinstance(layer, nn.Linear):
+            params += sum(p.numel() for p in layer.parameters())
+            flops += 2 * layer.in_features * layer.out_features
+            fc += 1
+            cuts.append({"name": "after FC%d" % fc if fc &lt; 3 else "whole network", "out": y.numel(), "params": params, "flops": flops})
+        if isinstance(layer, nn.MaxPool2d):
+            block += 1
+            cuts.append({"name": "after block %d" % block, "out": y.numel(), "params": params, "flops": flops})
+        x = y
+    return cuts
+
+def cut_cost(c, n, U=15, R=111, cuts=None):
+    """Bytes and link minutes for one epoch of one satellite with n images, cut at index c (Mbps links).
+    c = 8: FedAvg, the whole model up and back. c = 0: the raw images down once (8 bits per value).
+    Otherwise (SplitFed's cost table): smashed data down and its gradient up for every image at 32 bits,
+    and the satellite's part of the model both ways once per epoch."""
+    cuts = cuts or vgg_cuts()
+    cut, full = cuts[c], cuts[8]
+    W = full["params"] * 4
+    if c == 8:
+        to_sat, to_ground = W, W
+    elif c == 0:
+        to_sat, to_ground = 0, n * cut["out"]
+    else:
+        act, part = n * cut["out"] * 4, cut["params"] * 4
+        to_ground, to_sat = act + part, act + part
+    return {"cut": cut["name"], "sat_share": cut["flops"] / full["flops"], "sat_params_MB": cut["params"] * 4 / 1e6,
+            "total_MB": (to_ground + to_sat) / 1e6, "link_minutes": (to_ground * 8 / (R * 1e6) + to_sat * 8 / (U * 1e6)) / 60,
+            "break_even_images": (full["params"] - cut["params"]) / cut["out"] if 0 &lt; c &lt; 8 else None}</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-cost-state"></pre></details></div>
+</section>
+
+<section class="box sec nw" id="s4" data-lv="2">
+<h2>4 Train with a cut</h2>
+<p class="cap" style="margin:0 0 8px">Now the learning. A real VGG-16 is too slow for a browser, so this uses a two-layer version of Module 3’s classifier: the satellite holds the first layer (8 tanh units, 24 weights), the ground holds the second (36 weights), and the cut is between them. Twelve satellites hold 50 images each; every round, each trains E = 20 full-batch steps with η = 0.5. With the switch on each satellite holds one class, as in Modules 4 to 6. Split learning is measured after every satellite’s turn, the others after every round.</p>
+<div class="two">
+<div><svg id="cv8" viewBox="0 0 360 200" role="img" aria-label="Test accuracy over rounds for FedAvg, SplitFed V2 and split learning"></svg><div class="lg" id="cv8l"></div>
+<div class="inl"><label><input type="checkbox" id="tied8" checked> Each satellite holds one class (off: a random mix)</label></div></div>
+<div><p class="cap" style="margin:0 0 2px"><b>Accuracy on each class</b> after the last round</p><svg id="cb8" viewBox="0 0 360 190" role="img" aria-label="Accuracy on each class for the three methods"></svg></div>
+</div>
+<div class="scroll" style="margin-top:10px"><table class="wrap" id="tb8"></table></div>
+<div class="lc" id="lcbox-m8run">
+<p><span class="lk">Try</span>Compare the curves and the class bars, then turn off <b>Each satellite holds one class</b>.</p>
+<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="v8"></span></p>
+<p><span class="lk">Takeaway</span>Methods that average copies trained in parallel (FedAvg and SplitFed V1) behave alike. Methods where satellites take turns on one shared model (split learning), or share one ground part (SplitFed V2), are pulled toward whichever satellite trained last, which hurts when each satellite holds different data.</p>
+</div>
+
+<p class="cap est" style="margin:6px 0 8px;font-style:italic">Not exact: a tiny network on a simplified problem, shown to illustrate a trend.</p>
+<div class="dv"><b>Developer view</b> <span class="cap">One split training step, and the three ways of training with the cut.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def client_forward(A, X):
+    """Satellite: the smashed data h = tanh(A · (x, y, 1)), one row per image."""
+    return torch.tanh(X @ A.T)
+
+def server_step(B, H, y, lr=LR):
+    """Ground: finish the forward pass, take the loss, update B, and return the gradient at the cut."""
+    H = H.detach().requires_grad_(True)
+    B = B.clone().requires_grad_(True)
+    logits = torch.cat([H, torch.ones(len(H), 1)], dim=1) @ B.T
+    gB, gH = torch.autograd.grad(F.cross_entropy(logits, y), (B, H))
+    return (B - lr * gB).detach(), gH
+
+def client_backward(A, X, gH, lr=LR):
+    """Satellite: back-propagate the gradient at the cut through its own layer, and update A."""
+    A = A.clone().requires_grad_(True)
+    gA, = torch.autograd.grad(client_forward(A, X), A, grad_outputs=gH)
+    return (A - lr * gA).detach()
+
+def split_step(net, data, lr=LR):
+    """One step on one satellite's images: forward to the cut, smashed data down, gradient up, backward."""
+    X, y = data
+    H = client_forward(net["A"], X)
+    B, gH = server_step(net["B"], H, y, lr)
+    return {"A": client_backward(net["A"], X, gH, lr), "B": B}
+
+def run_split(method="fl", tied=True, R=20, E=20):
     """method: "fl" (FedAvg) and "sfl1" (SplitFed V1, the same computation split at the cut), "sfl2" (SplitFed V2:
     the ground part trained satellite after satellite) or "sl" (split learning: satellites take turns)."""
     d = make_data(tied)
@@ -769,7 +695,82 @@ if __name__ == "__main__":
             allpts.append(pts[-1])
     last = [a for _, a in pts[-5:]]
     low = min(a for t, a in allpts if t &gt; R - 5)
-    return {"pts": pts, "all": allpts, "net": net, "final": pts[R][1], "late": sum(last) / len(last), "low": low, "classes": class_accuracy(net, d["test"])}</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-lab-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab-state"></pre></details></div>
+    return {"pts": pts, "all": allpts, "net": net, "final": pts[R][1], "late": sum(last) / len(last), "low": low, "classes": class_accuracy(net, d["test"])}</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-run-state"></pre></details></div>
+</section>
+
+<section class="box sec" id="s5" data-lv="2">
+<h2>5 What the results show</h2>
+<div class="loop l2">
+<div><b>Early cuts send more than the images</b>After block 1 each 64 × 64 image becomes 64 feature maps of 32 × 32, about 262 KB at 32 bits, twenty times the 12 KB raw image. For 2,250 images that is about 1.2 GB per epoch, against 319 MB for FedAvg, and the satellite still does 12% of the work.</div>
+<div><b>Deeper cuts send less, but compute more on board</b>After block 3 the satellite does 60% of the work and sends 309 MB; after block 5, 98% and 155 MB. Each cut has a break-even number of images: above it, split learning sends more than FedAvg (about 2,300 images for block 3, about 600 for block 1).</div>
+<div><b>Taking turns forgets</b>With each satellite holding one class, split learning averaged about 70% over the last 5 rounds and dropped to about 55% within a round, against 86% for FedAvg. Gao et al. (2020) found split learning “very sensitive to non-IID data” and saw it forget part of what it had learned.</div>
+<div><b>Averaging protects</b>SplitFed V1 computes FedAvg’s result with the same cut, so it keeps 86%. SplitFed V2 averaged about 80%, dipping to about 77%, because its ground part is still trained in turns. With mixed data all three end within about 3 points.</div>
+</div>
+</section>
+
+<section class="box sec nw" id="lab" data-lv="2">
+<h2>Guided experiments: predict, run, compare</h2>
+<p class="cap" style="margin:0">Two experiments train the small network (20 rounds, E = 20); one uses the VGG-16 cost model with 2,250 images per satellite and Module 2’s links.</p>
+<div class="act"><h3><span class="bl">Apply</span>Calculate by hand</h3><div class="inl qn"><label for="q1">VGG-16 on 64 × 64 images, cut after block 3 (256 channels of 8 × 8, 32-bit values). How many megabytes of smashed data and gradients cross the link per epoch for 1,000 images? Ignore the model part.</label><input id="q1" type="number" step="any" inputmode="decimal"> MB <button type="button" id="q1b">Check</button></div>
+<p class="cap" id="q1f" role="status"></p>
+<div class="inl qn"><label for="q2">FedAvg sends the 160 MB model down and back up each epoch (320 MB). Ignoring the satellite’s part of the model, above how many images does a cut after block 3 send more than FedAvg?</label><input id="q2" type="number" step="any" inputmode="decimal"> images <button type="button" id="q2b">Check</button></div>
+<p class="cap" id="q2f" role="status"></p>
+</div>
+<div class="act"><h3><span class="bl">Apply</span><span class="bl">Analyze</span>Change one setting and explain the result</h3><div class="inl"><label for="labp">Experiment</label><select id="labp"><option value="methods">Each satellite holds one class: FedAvg, SplitFed V2, split learning</option><option value="mix">Mixed data: the same three methods</option><option value="cuts">VGG-16: cut after block 1, 3 or 5</option></select></div>
+<p style="font-size:14px;margin:10px 0 0"><b>Predict first.</b> <span id="labq"></span></p>
+<div class="inl" id="labopts" role="radiogroup" aria-label="Your prediction"></div>
+<div class="ctl"><button type="button" class="p" id="labrun">Run the experiment</button></div>
+<p class="cap noc" id="labmsg" role="status"></p>
+<div id="labout" hidden>
+<div class="two" style="margin-top:10px">
+<div><svg id="labc" viewBox="0 0 360 200" role="img" aria-label="Chart of the experiment results"></svg><div class="lg" id="labl"></div></div>
+<div><div class="scroll"><table class="wrap" id="labtbl"></table></div>
+<p style="font-size:14px;margin:10px 0 0" id="labver" role="status"></p></div>
+</div>
+<p class="cap"><b>Why.</b> <span id="labwhy"></span></p>
+<p class="cap est" style="margin:2px 0 0;font-style:italic">Not exact: simulated on the lesson’s simple model, shown to illustrate a trend.</p>
+</div>
+</div>
+<div class="act"><h3><span class="bl">Analyze</span>Break the result down into its causes</h3><div id="bill"></div></div>
+<div class="dv"><b>Developer view</b> <span class="cap">The experiment runner for the small network (the cost experiment calls cutCost directly).</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def run_split(method="fl", tied=True, R=20, E=20):
+    """method: "fl" (FedAvg) and "sfl1" (SplitFed V1, the same computation split at the cut), "sfl2" (SplitFed V2:
+    the ground part trained satellite after satellite) or "sl" (split learning: satellites take turns)."""
+    d = make_data(tied)
+    net, order_rng = init_net(5), rng(99)
+    pts = [(0, accuracy(net, d["test"]))]
+    allpts = [pts[0]]
+    for r in range(1, R + 1):
+        order = turn_order(order_rng)
+        if method in ("fl", "sfl1"):
+            loc = []
+            for k in order:
+                x = {"A": net["A"].clone(), "B": net["B"].clone()}
+                for _ in range(E):
+                    x = split_step(x, d["clients"][k])
+                loc.append(x)
+            net = {"A": sum(x["A"] for x in loc) / len(loc), "B": sum(x["B"] for x in loc) / len(loc)}
+        elif method == "sl":
+            for i, k in enumerate(order):
+                for _ in range(E):
+                    net = split_step(net, d["clients"][k])
+                allpts.append((r - 1 + (i + 1) / K, accuracy(net, d["test"])))
+        else:
+            B, As = net["B"].clone(), []
+            for k in order:
+                A = net["A"].clone()
+                X, y = d["clients"][k]
+                for _ in range(E):
+                    H = client_forward(A, X)
+                    B, gH = server_step(B, H, y)
+                    A = client_backward(A, X, gH)
+                As.append(A)
+            net = {"A": sum(As) / len(As), "B": B}
+        pts.append((r, accuracy(net, d["test"])))
+        if method != "sl":
+            allpts.append(pts[-1])
+    last = [a for _, a in pts[-5:]]
+    low = min(a for t, a in allpts if t &gt; R - 5)
+    return {"pts": pts, "all": allpts, "net": net, "final": pts[R][1], "late": sum(last) / len(last), "low": low, "classes": class_accuracy(net, d["test"])}</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab-state"></pre></details></div>
 </section>
 <p class="go" data-lv="2"><button type="button" class="p" data-go="3" data-jump>Continue to Advanced: Evaluate &amp; Create →</button></p>
 
@@ -777,10 +778,10 @@ if __name__ == "__main__":
 <h2>6 What else helps</h2>
 <div class="loop l2">
 <div><b>Train while out of contact</b>SFL-LEO (Wu et al., 2025) gives each satellite a small auxiliary layer that computes a local loss, so it can keep training between passes and send its smashed data and part of the model when it is next in view; the ground aggregates asynchronously, with staleness-based weights (Module 5). In their CIFAR-10 tests split learning fell below 30% with non-IID data, while SFL-LEO degraded less.</div>
-<div><b>Give each satellite its own cut</b>SFL-LEO lets weaker satellites keep fewer layers and aligns the layers before aggregating. In the studio you can write a rule that picks each satellite’s cut from its computing budget.</div>
+<div><b>Give weaker satellites less of the network</b>SFL-LEO keeps one cut layer for every satellite but lets weaker satellites run fewer layers before it, and aligns the layers before aggregating. The studio goes a step further: you can write a rule that picks each satellite’s cut from its computing budget.</div>
 <div><b>Train part of the model, not part of the network</b>FedSN cuts the model channel-wise into sub-structures sized to each satellite’s budget, so every satellite trains a piece of every layer. On EuroSAT with VGG-16 it came within about 0.8 points of the ideal accuracy and cut computing and communication by about 38%.</div>
-<div><b>Send less at the cut</b>Pruning the channels at the cut is one way to shrink the smashed data (Kairouz et al.), and the compression ideas of Module 2 apply to it as well.</div>
-<div><b>Leak less at the cut</b>NoPeek split learning trains the client layers so the smashed data is less correlated with the raw input, which also lets the cut be placed earlier (Kairouz et al.). U-shaped split learning keeps the labels on the client.</div>
+<div><b>Send less at the cut</b>Pruning the channels at the cut is one way to shrink the smashed data (Kairouz et al., 2021), and the compression ideas of Module 2 apply to it as well.</div>
+<div><b>Leak less at the cut</b>NoPeek split learning trains the client layers so the smashed data is less correlated with the raw input, which also lets the cut be placed earlier (Kairouz et al., 2021). U-shaped split learning keeps the labels on the client.</div>
 <div><b>Split inference, too</b>The same idea works for using a model, not only training it. OSGS decides whether a satellite should process its images with a lightweight model on board or send them, compressed, to a ground station with more computing.</div>
 </div>
 </section>
@@ -788,17 +789,17 @@ if __name__ == "__main__":
 <section class="box sec" id="s7" data-lv="3">
 <h2>7 What this demo can and cannot tell you</h2>
 <ul class="cap" style="margin:4px 0 0;padding-left:20px">
-<li>The costs come from VGG-16 on EuroSAT and the learning from a 60-weight toy network. The toy shows how the methods behave, not how accurate VGG-16 would be.</li>
+<li>The costs come from VGG-16 on EuroSAT and the learning from a 60-weight small network. The small network shows how the methods behave, not how accurate VGG-16 would be.</li>
 <li>Costs are for one epoch with every image sent at 32 bits, without compression, protocol overhead or lost packets, and the backward pass is assumed to scale like the forward pass.</li>
-<li>Contact windows are not simulated: split learning needs the link during training, so in practice it would be limited to passes (Module 4) or need SFL-LEO’s offline trick.</li>
-<li>Each toy step uses all of a satellite’s images; with mini-batches, SplitFed V1 and FedAvg would still match, but split learning’s forgetting would happen within an epoch too.</li>
+<li>Contact windows are not simulated: split learning needs the link during training, so in practice it would be limited to passes (Module 4) or need SFL-LEO’s offline technique.</li>
+<li>Each training step uses all of a satellite’s images; with mini-batches, SplitFed V1 and FedAvg would still match, but split learning’s forgetting would happen within an epoch too.</li>
 <li>Smashed data can leak information about the images; this demo does not measure privacy.</li>
 </ul>
 </section>
 
 <section class="box sec nw" id="studio" data-lv="3">
 <h2><span class="bl">Create</span>Design studio: plan training for satellites with weak computers</h2>
-<p class="cap" style="margin:0 0 4px">Choose the satellites’ computers, the method and the cut, then run it. Accuracy comes from the toy network (20 rounds); computing and traffic come from VGG-16 on EuroSAT. Every design is judged against FedAvg with all computers able to run the whole network, 2,250 images each and Module 2’s links.</p>
+<p class="cap" style="margin:0 0 4px">Choose the satellites’ computers, the method and the cut, then run it. Accuracy comes from the small network (20 rounds); computing and traffic come from VGG-16 on EuroSAT. Every design is judged against FedAvg with all computers able to run the whole network, 2,250 images each and Module 2’s links.</p>
 <div class="two">
 <div>
 <div class="inl"><label for="stB">Satellites’ computers</label><select id="stB"><option value="full">all can run the whole network</option><option value="mixed">mixed: 4 full, 4 at 65%, 4 at 35%</option><option value="weak">all at 35% of the network</option></select></div>
@@ -821,14 +822,14 @@ if __name__ == "__main__":
 <section class="box sec nw" id="st-eval" data-lv="3">
 <h2><span class="bl">Evaluate</span>Judge your designs against a goal</h2>
 <div class="inl"><label for="stGoal">Goal</label><select id="stGoal"><option value="weak">All computers at 35%, one class per satellite: every satellite within budget, accuracy never below 80% in the last 5 rounds, the least traffic</option><option value="mixed">Mixed computers, one class per satellite: every satellite within budget, accuracy never below 80%, the least traffic</option><option value="link">Full computers, Module 2’s links or slower: accuracy never below 80%, the shortest link time for the busiest satellite</option></select></div>
-<p class="cap" style="margin:8px 0 0">Criteria: accuracy over the <b>last 5 rounds</b> and the <b>lowest</b> it fell (toy network), the largest share of the network on <b>one satellite</b>, how many satellites are <b>over budget</b>, the data over the link per epoch for <b>all 12</b> satellites, and the <b>longest link time</b> any one satellite needs per epoch (VGG-16).</p>
+<p class="cap" style="margin:8px 0 0">Criteria: accuracy over the <b>last 5 rounds</b> and the <b>lowest</b> it fell (small network), the largest share of the network on <b>one satellite</b>, how many satellites are <b>over budget</b>, the data over the link per epoch for <b>all 12</b> satellites, and the <b>longest link time</b> any one satellite needs per epoch (VGG-16).</p>
 <div class="two" style="margin-top:10px">
 <div><svg id="stc" viewBox="0 0 360 200" role="img" aria-label="Chart of the baseline and your runs"></svg><div class="lg" id="stl"></div></div>
 <div id="stnotes" style="font-size:14px">Run a design to see how it compares.</div>
 </div>
 <div class="scroll" style="margin-top:10px"><table class="wrap" id="sttbl"></table></div>
 <p style="font-size:14px;margin:10px 0 0" id="stbest" role="status"></p>
-<p class="cap est" style="margin:6px 0 0;font-style:italic">Not exact: the accuracy comes from a toy network; the costs are arithmetic on VGG-16 without compression or overhead.</p>
+<p class="cap est" style="margin:6px 0 0;font-style:italic">Not exact: the accuracy comes from a small network; the costs are arithmetic on VGG-16 without compression or overhead.</p>
 <div class="act"><h3><span class="bl">Evaluate</span>Justify your choice</h3>
 <p class="cap" style="margin:0">Pick the design you would recommend and defend it. Nothing is saved; use the button to collect your table and reasoning as text you can copy.</p>
 <label for="stW1" style="font-size:14px;display:block;margin-top:8px"><b>Claim.</b> Which design would you choose for this goal?</label><textarea id="stW1"></textarea>
@@ -871,7 +872,7 @@ def deepest_affordable(sat, cuts):
     for c in range(1, 9):
         if cuts[c]["flops"] / total &lt;= sat["budget"] + 1e-9:
             best = c
-    return best</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-st-code"></pre></details><details><summary>Rule used by the latest run</summary><pre id="dv-st-rule"></pre></details><details><summary>Live values of the latest run</summary><pre id="dv-st-state"></pre></details></div>
+    return best</pre></details><details><summary>Rule used by the latest run</summary><pre id="dv-st-rule"></pre></details><details><summary>Live values of the latest run</summary><pre id="dv-st-state"></pre></details></div>
 </section>
 
 <section class="box sec" id="keypoints">
@@ -881,7 +882,7 @@ def deepest_affordable(sat, cuts):
 <li>It takes computing and memory off the satellite while the images stay on board, but it needs the link at every training step.</li>
 <li>Traffic grows with the number of images. Early cuts produce large feature maps and can send more than the images themselves; deeper cuts send less but leave more work on board.</li>
 <li>When satellites take turns on different data, the shared model forgets; averaging (SplitFed V1, like FedAvg) avoids that.</li>
-<li>Satellite designs such as SFL-LEO and FedSN adapt the idea: offline training with a local loss, a cut per satellite, or sub-models sized to each computer.</li>
+<li>Satellite designs such as SFL-LEO and FedSN adapt the idea: offline training with a local loss, fewer layers on weaker satellites, or sub-models sized to each computer.</li>
 </ul>
 </section>
 
@@ -891,7 +892,7 @@ def deepest_affordable(sat, cuts):
 <div class="q2">
 <div><b>1.</b> <span class="bl">Remember</span>In split learning, what is sent from the ground back to the satellite?</div>
 <button type="button" data-m="Not quite. That is federated learning.">The whole model</button>
-<button type="button" data-m="Right. The satellite finishes back-propagation from it (Kairouz et al.).">Only the gradient at the cut layer</button>
+<button type="button" data-m="Right. The satellite finishes back-propagation from it (Kairouz et al., 2021).">Only the gradient at the cut layer</button>
 <button type="button" data-m="Not quite. In vanilla split learning labels go to the ground, not back.">The labels</button>
 <p class="fb" role="status" style="min-height:44px;margin:10px 0 0;font-size:14px"></p>
 </div>
@@ -925,7 +926,7 @@ def deepest_affordable(sat, cuts):
 </div>
 <div class="q2" style="margin-top:14px">
 <div><b>6.</b> <span class="bl">Analyze</span>Why does cutting after block 1 send more data than the raw images?</div>
-<button type="button" data-m="Right. About 262 KB per image against 12 KB.">Block 1 turns 3 colour channels into 64 feature maps, at 32 bits instead of 8</button>
+<button type="button" data-m="Right. About 262 KB per image against 12 KB.">Block 1 turns 3 color channels into 64 feature maps, at 32 bits instead of 8</button>
 <button type="button" data-m="Not quite. It is only about 0.2 MB.">The satellite part of the model is large</button>
 <button type="button" data-m="Not quite. They are the same size.">Gradients are larger than activations</button>
 <p class="fb" role="status" style="min-height:44px;margin:10px 0 0;font-size:14px"></p>
@@ -955,7 +956,7 @@ def deepest_affordable(sat, cuts):
 <div><b>10.</b> <span class="bl">Evaluate</span>Every satellite can run only about a third of VGG-16, and each holds data of its own kind. Which plan is easiest to defend?</div>
 <button type="button" data-m="Not quite. The satellites cannot run the whole network.">FedAvg</button>
 <button type="button" data-m="Not quite. It fits the computers, but with data that differs between satellites it forgets: about 70% here, dipping to 55%.">Split learning with satellites taking turns</button>
-<button type="button" data-m="Right. Each satellite runs 30% of the network, averaging keeps the accuracy (86% in the toy), and the link carries about 590 MB per satellite per epoch. Its cost grows with the number of images, and it needs the link while training.">SplitFed V1 with a cut after block 2</button>
+<button type="button" data-m="Right. Each satellite runs 30% of the network, averaging keeps the accuracy (86% in the small network), and the link carries about 590 MB per satellite per epoch. Its cost grows with the number of images, and it needs the link while training.">SplitFed V1 with a cut after block 2</button>
 <p class="fb" role="status" style="min-height:44px;margin:10px 0 0;font-size:14px"></p>
 </div>
 </section>
@@ -967,7 +968,7 @@ def deepest_affordable(sat, cuts):
 <li>C. Thapa, M. A. P. Chamikara, S. Camtepe and L. Sun, “SplitFed: When Federated Learning Meets Split Learning,” <i>AAAI</i>, 2022. <a href="https://arxiv.org/abs/2004.12088">arXiv:2004.12088</a>. SplitFed V1 and V2 and the communication cost table.</li>
 <li>Y. Gao et al., “End-to-End Evaluation of Federated Learning and Split Learning for Internet of Things,” 2020. <a href="https://arxiv.org/abs/2003.13376">arXiv:2003.13376</a>. Split learning under non-IID data.</li>
 <li>J. Wu, J. Zhang, Z. Lin, Z. Chen, X. Wang, W. Zhu and Y. Gao, “SFL-LEO: Asynchronous Split-Federated Learning Design for LEO Satellite-Ground Network Framework,” 2025. <a href="https://arxiv.org/abs/2504.13479">arXiv:2504.13479</a>.</li>
-<li>Z. Lin, Z. Chen, Z. Fang, X. Chen, X. Wang and Y. Gao, “FedSN: A Federated Learning Framework over Heterogeneous LEO Satellite Networks.” <a href="https://arxiv.org/abs/2311.01483">arXiv:2311.01483</a>.</li>
+<li>Z. Lin, Z. Chen, Z. Fang, X. Chen, X. Wang and Y. Gao, “FedSN: A Federated Learning Framework over Heterogeneous LEO Satellite Networks,” IEEE Transactions on Mobile Computing, vol. 24, no. 3, pp. 1293–1307, 2025. <a href="https://arxiv.org/abs/2311.01483">arXiv:2311.01483</a>.</li>
 <li>P. Helber, B. Bischke, A. Dengel and D. Borth, “EuroSAT: A Novel Dataset and Deep Learning Benchmark for Land Use and Land Cover Classification.” <a href="https://arxiv.org/abs/1709.00029">arXiv:1709.00029</a>.</li>
 <li>K. Simonyan and A. Zisserman, “Very Deep Convolutional Networks for Large-Scale Image Recognition,” <i>ICLR</i>, 2015. <a href="https://arxiv.org/abs/1409.1556">arXiv:1409.1556</a>. VGG-16.</li>
 <li>K. Zhao et al., “OSGS: A Framework for Online Scheduling of Satellite-Ground Collaborative Inference With Space Edge Computing,” <i>IEEE Transactions on Services Computing</i>, vol. 19, no. 4, 2026.</li>
@@ -1122,7 +1123,7 @@ function dot(col) { return '<span class="dot" style="background:' + cv(col) + '"
 
 /* ---------- developer view ---------- */
 function srcOf() { return Array.prototype.map.call(arguments, function (f) { return f.toString(); }).join('\n\n'); }
-function show(id, obj) { var e = $(id); if (e) e.textContent = typeof obj === 'string' ? obj : JSON.stringify(r3all(obj), null, 2); }
+function show(id, obj) { var e = $(id); if (e) { e.__raw = typeof obj === 'string' ? null : obj; e.textContent = typeof obj === 'string' ? obj : JSON.stringify(r3all(obj), null, 2); } }
 function initDev(code) {                                   // code: { key: [functions shown for that panel] }
   var k; for (k in code) show('dv-' + k + '-code', srcOf.apply(null, code[k]));
   $('dev').onchange = function () { document.body.classList.toggle('dev', this.checked); };
@@ -1270,7 +1271,7 @@ function makeData(tied) {
   return { cl: cl, test: test };
 }
 
-/* ---------- The toy network: two layers, cut between them ----------
+/* ---------- The small network: two layers, cut between them ----------
    Satellite side (client): A, HID x 3 weights, h = tanh(A · (x, y, 1)), the "smashed data" sent at the cut.
    Ground side (server): B, 4 x (HID + 1) weights, class scores = B · (h, 1). */
 var HID = 8, LR = .5;
@@ -1547,7 +1548,7 @@ function m8Beginner() {
     { q: '<b>Split learning</b> (vanilla)', opts: DEFS, a: 2, why: 'Only one satellite works with the server at a time.', hint: h },
     { q: '<b>SplitFed V1</b>', opts: DEFS, a: 3, why: 'With full batches it computes what FedAvg computes.', hint: h },
     { q: '<b>SplitFed V2</b>', opts: DEFS, a: 4, why: 'The ground part is updated after each satellite.', hint: h },
-    { q: '<b>U-shaped</b> split learning', opts: DEFS, a: 5, why: 'Then labels need not be shared either (Kairouz et al.).', hint: h }
+    { q: '<b>U-shaped</b> split learning', opts: DEFS, a: 5, why: 'Then labels need not be shared either (Kairouz et al., 2021).', hint: h }
   ], function () { mark(1, 'match'); });
   var pos = ['First', 'Second', 'Third', 'Fourth', 'Fifth'], ho = 'Use the five steps of the figure in section 1.';
   quizSel('border', [
@@ -1587,7 +1588,7 @@ var M8EXP = {
       return m8TrainExp(names, [{ method: 'fl', tied: true }, { method: 'sfl2', tied: true }, { method: 'sl', tied: true }],
         function (res) { var ok = res.map(function (r) { return r.low >= .8; }); return ok[0] && !ok[1] && !ok[2] ? [0] : ok[0] && ok[1] && !ok[2] ? [1] : ok[0] && ok[1] && ok[2] ? [2] : [3]; },
         function (res) { return 'Lowest in the last 5 rounds: ' + names.map(function (n, i) { return n + ' ' + pc(res[i].low); }).join(', ') + '.'; },
-        'FedAvg and SplitFed V1 average the twelve updates, so no single satellite’s class wins. Split learning trains one shared model satellite after satellite: each turn pulls it toward that satellite’s one class, and the next turn pulls it elsewhere, so the model forgets as it goes, the behaviour Gao et al. report for split learning on non-IID data. SplitFed V2 averages the satellite parts but trains the ground part in turns, so it is in between: about 80% on average, dipping to about 77%.');
+        'FedAvg and SplitFed V1 average the twelve updates, so no single satellite’s class wins. Split learning trains one shared model satellite after satellite: each turn pulls it toward that satellite’s one class, and the next turn pulls it elsewhere, so the model forgets as it goes, the behavior Gao et al. report for split learning on non-IID data. SplitFed V2 averages the satellite parts but trains the ground part in turns, so it is in between: about 80% on average, dipping to about 77%.');
     } },
   mix: { q: 'Now every satellite holds a random mix of classes. How much does split learning lose against FedAvg?', opts: ['Almost nothing (under 5 points on average)', 'About 15 points', 'More than 25 points'],
     run: function () {
@@ -1638,7 +1639,7 @@ function m8Intermediate() {
 var M8BASE = { cut: 8, n: 2250, U: 15, R: 111, tied: true, budget: 'full' };
 var BUDGETS = { full: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], mixed: [1, 1, 1, 1, .65, .65, .65, .65, .35, .35, .35, .35], weak: [.35, .35, .35, .35, .35, .35, .35, .35, .35, .35, .35, .35] };
 function m8Read() { return { cut: +$('stC').value, n: +$('stN').value, U: +$('stU').value, R: +$('stR').value, tied: $('stTied').checked, budget: $('stB').value }; }
-/* A design: a training method for the toy accuracy, and a cut for each satellite for the costs on VGG-16. */
+/* A design: a training method for the accuracy, and a cut for each satellite for the costs on VGG-16. */
 function m8RunDesign(d, method, cutRule) {
   var budget = BUDGETS[d.budget], cuts = [], k;
   for (k = 0; k < K; k++) {
@@ -1662,7 +1663,7 @@ function m8Diff(d, rule) {
 }
 function m8Notes(r, b) {
   var n = [];
-  n.push('Accuracy (toy): ' + pc(r.late) + ' over the last 5 rounds, never below ' + pc(r.low) + '. The baseline averaged ' + pc(b.late) + '.');
+  n.push('Accuracy (small network): ' + pc(r.late) + ' over the last 5 rounds, never below ' + pc(r.low) + '. The baseline averaged ' + pc(b.late) + '.');
   n.push('Computing on board (VGG-16): up to ' + pc(r.maxShare, 0) + ' of the network on one satellite; ' + (r.overBudget ? r.overBudget + ' satellite' + (r.overBudget > 1 ? 's are' : ' is') + ' asked for more than its computer can do.' : 'every satellite stays within its computer’s budget.'));
   n.push('Link: ' + mb(r.totalMB) + ' per epoch for all 12 satellites together, and up to ' + mins(r.maxLinkMinutes) + ' of link time for one satellite (baseline: ' + mb(b.totalMB) + ').');
   var cuts = {}; r.cuts.forEach(function (c) { cuts[c] = (cuts[c] || 0) + 1; });
@@ -1672,7 +1673,7 @@ function m8Notes(r, b) {
 }
 function m8StudioChart(runs) {
   var ser = runs.map(function (r) { return { name: r.name, col: r.col, w: r.base ? 2 : 2.2, dash: r.base ? 1 : 0, pts: r.train.all }; });
-  lineChart('stc', ser, { x0: 0, x1: 20, y0: .2, y1: 1, yt: [.25, .5, .75, 1], yfmt: function (y) { return y * 100 + '%'; }, xt: [0, 5, 10, 15, 20], xlab: 'rounds (toy network)', ref: { y: .871, label: 'best possible ≈ 87%' } });
+  lineChart('stc', ser, { x0: 0, x1: 20, y0: .2, y1: 1, yt: [.25, .5, .75, 1], yfmt: function (y) { return y * 100 + '%'; }, xt: [0, 5, 10, 15, 20], xlab: 'rounds (small network)', ref: { y: .871, label: 'best possible ≈ 87%' } });
   legend('stl', ser);
 }
 var M8EX = {
@@ -1687,9 +1688,9 @@ function m8Studio() {
   initStudio({
     read: m8Read, baseline: M8BASE, baseName: 'Baseline (FedAvg)', baseRule: 'fl',
     run: function (d, rule) { return rule.key === 'custom' ? m8RunDesign(d, 'custom', rule.fn) : m8RunDesign(d, rule.key); },
-    rules: { fl: { fn: 'fl', src: 'Built-in: runSplit with method "fl" (see the JavaScript above); every satellite holds the whole network.' },
-             sfl1: { fn: 'sfl1', src: 'Built-in: runSplit with method "sfl1", one cut for every satellite.' }, sfl2: { fn: 'sfl2', src: 'Built-in: runSplit with method "sfl2", one cut for every satellite.' },
-             sl: { fn: 'sl', src: 'Built-in: runSplit with method "sl", one cut for every satellite.' } },
+    rules: { fl: { fn: 'fl', src: 'Built-in: run_split with method "fl" (see the PyTorch file at the top of the page); every satellite holds the whole network.' },
+             sfl1: { fn: 'sfl1', src: 'Built-in: run_split with method "sfl1", one cut for every satellite.' }, sfl2: { fn: 'sfl2', src: 'Built-in: run_split with method "sfl2", one cut for every satellite.' },
+             sl: { fn: 'sl', src: 'Built-in: run_split with method "sl", one cut for every satellite.' } },
     codeArgs: ['sat'], examples: M8EX, diff: m8Diff,
     columns: [{ h: 'Last 5 rounds', f: function (r) { return pc(r.late); } }, { h: 'Lowest', f: function (r) { return pc(r.low); } },
               { h: 'Most on one satellite', f: function (r) { return pc(r.maxShare, 0); } }, { h: 'Over budget', f: function (r) { return String(r.overBudget); } },
@@ -1730,7 +1731,8 @@ initM8();
 
 (function(){
 function el(i){return document.getElementById(i)}
-function J(i){var e=el(i);if(!e)return null;try{return JSON.parse(e.textContent)}catch(x){return null}}
+function RAW(o){if(typeof o==='number')return isFinite(o)?o:String(o);if(Array.isArray(o)||(o&&o.buffer))return Array.prototype.map.call(o,RAW);if(o&&typeof o==='object'){var out={},k;for(k in o)out[k]=RAW(o[k]);return out}return o}
+function J(i){var e=el(i);if(!e)return null;if(e.__raw){try{return JSON.parse(JSON.stringify(RAW(e.__raw)))}catch(x){}}try{return JSON.parse(e.textContent)}catch(x){return null}}
 function LC(out,watch,fn){var o=el(out);if(!o)return;var last=null,pend=false;
 function run(){pend=false;var h=null;try{h=fn()}catch(x){h=null}if(h!=null&&h!==last){last=h;o.innerHTML=h}}
 function sch(){if(!pend){pend=true;setTimeout(run,0)}}
