@@ -1,4 +1,4 @@
-"""Module 2: Why not download all the satellite data
+"""Module 2: Satellite Application of Federated Learning
 
 The whole lesson as one self-contained HTML document (text, charts, sliders and
 quiz all run in the browser). It is shown by interface/fl_modules.py.
