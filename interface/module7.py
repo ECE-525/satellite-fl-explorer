@@ -202,7 +202,7 @@ body.dev .dv{display:block}
 <main>
 <p style="margin:0 0 6px"><span class="tag">Module 7 of 8 · Live demo</span></p>
 <h1>Inter-satellite links: collaborating before reaching the ground</h1>
-<p class="lede">In Modules 4 to 6 every satellite talked only to the server, and only during its own passes. Many constellations can also link neighbouring satellites in the same orbit. Then a plane can act as one team: one satellite in view brings the model in, it spreads along the links, and the updates come back summed into one message. This module shows how much time and traffic that saves, and what links cannot fix. Every number you can move is defined.</p>
+<p class="lede">In Modules 4 to 6 every satellite talked only to the server, and only during its own passes. Many constellations can also link neighboring satellites in the same orbit. Then a plane can act as one team: one satellite in view brings the model in, it spreads along the links, and the updates come back summed into one message. This module shows how much time and traffic that saves, and what links cannot fix. Every number you can move is defined.</p>
 <div id="lvtop"></div>
 <div class="lv" role="group" aria-label="Learning level">
 <button type="button" data-go="1" aria-selected="true"><b>Beginner</b><span>Remember &amp; Understand</span><i id="lvd1"></i></button>
@@ -210,279 +210,8 @@ body.dev .dv{display:block}
 <button type="button" data-go="3" aria-selected="false"><b>Advanced</b><span>Evaluate &amp; Create</span><i id="lvd3"></i></button>
 <button type="button" data-go="0" aria-selected="false"><b>All</b><span>Show every level</span></button>
 </div>
-<div class="devbar"><label><input type="checkbox" id="dev"> Developer view</label><span class="cap" style="margin:0">Shows the code that runs each visualization, a PyTorch version that gives the same results, and the live values.</span></div>
-<section class="box sec obj" data-lv="1">
-<h2>Beginner goals</h2>
-<p class="cap" style="margin:0">The three levels follow Bloom’s Taxonomy. Read sections 1 and 2 and “What links cannot do”, then do the short activities at the end of this level.</p>
-<ul>
-<li><span class="bl">Remember</span><b>Define</b> inter-satellite link, cluster, sink, unicast relaying, partial aggregate and near-persistent connectivity, and <b>recall</b> the steps of one round in a linked plane.</li>
-<li><span class="bl">Understand</span><b>Explain</b> why summing on the way cuts traffic from growing with the square of the plane size to growing in step with it, and why links cannot reach a plane that is out of view.</li>
-</ul>
-</section>
-<section class="box sec obj" data-lv="2">
-<h2>Intermediate goals</h2>
-<p class="cap" style="margin:0">Use the preconfigured timeline and training demo in sections 3 and 4. Each guided experiment asks for a prediction first, then takes the median over five contact patterns.</p>
-<ul>
-<li><span class="bl">Apply</span><b>Calculate</b> the messages on the links of a ring and the chance an update survives several hops, and <b>predict</b> what the server’s location, the plane size and the hop time change before you <b>use</b> the demo to test it.</li>
-<li><span class="bl">Analyze</span><b>Break down</b> where a round’s time goes: waiting for a plane’s window, spreading the model, training and gathering the updates.</li>
-</ul>
-</section>
-<section class="box sec obj" data-lv="3">
-<h2>Advanced goals</h2>
-<p class="cap" style="margin:0">Read what else helps and the limits of this demo, then design your own constellation and schedule. The studio takes the median over five contact patterns and judges every run against having no links.</p>
-<ul>
-<li><span class="bl">Create</span><b>Design</b> where the server is, how the planes are linked and how updates travel, and <b>write</b> your own rule for choosing each plane’s sink satellite.</li>
-<li><span class="bl">Evaluate</span><b>Compare</b> your designs on time to train, rounds, uploads to the server and messages on the links, then <b>justify</b> one with evidence.</li>
-</ul>
-</section>
-
-<nav class="nav" id="nav" aria-label="Module sections"></nav>
-
-<section class="box sec" id="s1" data-lv="1">
-<h2>1 Satellites that talk to each other</h2>
-<p class="cap" style="margin:0 0 8px">An <b>inter-satellite link</b> (ISL) is a radio or laser link between two satellites. In this module each satellite links to the one ahead of it and the one behind it in the same orbit, so the satellites of one orbital plane form a ring. Matthiesen et al. (2024) treat such a linked plane as one <b>client cluster</b> and sort satellite federated learning into three cases by how the clusters reach the server:</p>
-<div class="loop l3">
-<div><b>Sporadic</b>A cluster can reach the server only for short spells, with long gaps in between. This is the usual case with one ground station, and without links each single satellite is its own cluster (Modules 4 to 6).</div>
-<div><b>Near-persistent</b>At least one satellite of each cluster can reach the server most of the time, for example a server on a satellite in a higher orbit. Synchronous FedAvg then works well again.</div>
-<div><b>Multi-hop between clusters</b>Planes also link to each other, so updates can hop across planes to whichever satellite can reach the server. The most powerful case and the hardest to route.</div>
-</div>
-<h3 class="sub">One round in a plane of 8 linked satellites</h3>
-<div class="steps" id="ringsteps" role="group" aria-label="Steps"><button type="button" class="st on">1 Model up</button><button type="button" class="st">2 Spread</button><button type="button" class="st">3 Train</button><button type="button" class="st">4 Sum on the way</button><button type="button" class="st">5 One message down</button></div>
-<div class="lc-say"><span class="lk">What you’re seeing</span><p class="say" id="ringsay" role="status"></p></div>
-<svg id="ringfig" style="max-width:640px" viewBox="0 0 560 300" role="img" aria-label="A ring of 8 satellites passing the model around and summing their updates toward one sink satellite"></svg>
-<div class="ctl"><button type="button" id="ringPrev">Back</button><button type="button" class="p" id="ringNext">Next</button></div>
-<div class="lc" id="lcbox-m7ring">
-<p><span class="lk">Try</span>Press <b>Next</b> through the five steps of one round in a plane of 8 linked satellites.</p>
-<p><span class="lk">Takeaway</span>Only one satellite needs to see the ground station. The model spreads around the ring, every satellite trains, the updates are summed on the way back, and one message carries the whole plane’s contribution down.</p>
-</div>
-<p class="cap">This is the scheme of Razmi et al. (2024) and of FedLEO (Elmahallawy and Luo, 2023): the model enters a plane through whichever satellite is in contact, travels along the links, every satellite trains, and the updates are gathered at a <b>sink</b> satellite that uploads them when it next passes the station. The sink is chosen ahead of time, because passes can be predicted from the orbits.</p>
-</section>
-
-<section class="box sec" id="s2" data-lv="1">
-<h2>2 Relay each update, or sum on the way</h2>
-<p class="cap" style="margin:0 0 8px">There are two ways to get a plane’s updates to the sink. <b>Unicast relaying</b> forwards each update on its own, hop by hop, so an update from the far side of the ring crosses many links. <b>In-network aggregation</b> has each satellite wait for the updates coming from behind it, add its own, and pass on one <b>partial aggregate</b>: a single message that holds the weighted sum of all the updates collected so far. Each satellite adds its own update, weighted by its share of the data, to the partial aggregate it received and passes the result on, so the message stays the size of one update however many updates it holds. FedAvg needs only the weighted sum of the updates, so the sum of partial sums is exactly the same average. Adding up inside a group first and at the server second is a form of <b>hierarchical FL</b>. On the ground the middle layer is usually an edge server between the devices and the cloud (Liu et al., 2020); here it is the sink satellite.</p>
-<div class="sl v" style="max-width:420px"><label for="ls7">Satellites in the plane</label><input id="ls7" type="range" min="3" max="16" step="1" value="8"><output></output></div>
-<svg id="loadfig" style="max-width:680px" viewBox="0 0 560 230" role="img" aria-label="Messages on each link of a ring when updates are relayed one by one, and when they are summed on the way"></svg>
-<div class="two" style="margin-top:6px">
-<div><svg id="loadc" viewBox="0 0 360 200" role="img" aria-label="Messages on the links against the number of satellites in the plane"></svg><div class="lg" id="loadl"></div></div>
-<div><div class="lc" id="lcbox-m7load">
-<p><span class="lk">Try</span>Drag <b>Satellites in the plane</b> from 3 to 16 and compare the numbers on the links.</p>
-<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="loadv"></span></p>
-<p><span class="lk">Takeaway</span>Relaying every update on its own piles traffic onto the links next to the sink, and the total grows roughly with the square of the plane size. Summing on the way keeps every link at one message, because FedAvg needs only the weighted sum of the updates, not each one.</p>
-</div>
-
-<p class="cap"><b>Reading the figure.</b> The red dot is the sink. The number on each link is how many messages cross it. Relayed one by one, the links next to the sink carry almost every update; with partial sums every link carries exactly one message. The total grows with the square of the plane size in the first case and in step with it in the second, as Matthiesen et al. point out. In Razmi et al.’s simulations, aggregation alone cut the traffic by about 91%, and the ground station received 5 partial aggregates per round instead of 40 updates.</p></div>
-</div>
-<div class="dv"><b>Developer view</b> <span class="cap">Counting the messages on each link of the ring.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def ring_dist(a, b, S):
-    """Hops between satellites a and b on a ring of S satellites."""
-    d = abs(a - b)
-    return min(d, S - d)</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-loads-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-loads-state"></pre></details></div>
-</section>
-
-<section class="box sec" id="s2b" data-lv="1">
-<h2>What links cannot do</h2>
-<p class="cap" style="margin:0 0 8px">Links let a plane use any of its satellites’ passes, but they cannot reach a plane when <em>none</em> of its satellites is in view. With one ground station, a whole plane comes into view only in windows: the Earth turns under each orbital plane, so a station meets a given plane twice a day, once on the northbound and once on the southbound side, for one or a few orbits each time. In between, the plane is out of reach for hours, links or not.</p>
-<div class="loop l2">
-<div><b>With a ground server</b>Links remove the wait for each satellite’s own second pass, but every round still waits for the plane whose window comes last. Razmi et al. found that links cut the convergence time with a ground server by up to about 50%.</div>
-<div><b>With a server in orbit</b>If the server sits on a satellite that some member of every plane can almost always see, a round is just spreading, training and gathering. Razmi et al. report that a server in low Earth orbit then converged almost immediately, and about seven times faster than earlier methods overall.</div>
-</div>
-</section>
-
-<section class="box sec nw" id="bact" data-lv="1">
-<h2>Recall and explain: check the Beginner level</h2>
-<p class="cap" style="margin:0">Four short activities on sections 1 and 2. Nothing is graded or saved.</p>
-<div class="act"><h3><span class="bl">Remember</span>Match each term to its meaning</h3><div id="bmatch"></div></div>
-<div class="act"><h3><span class="bl">Remember</span>Put one round in a linked plane in order</h3><div id="border"></div></div>
-<div class="act"><h3><span class="bl">Understand</span>Which way of moving updates does each statement describe?</h3><div id="bclass"></div></div>
-<div class="act"><h3><span class="bl">Understand</span>Explain it in your own words</h3><label for="bown" style="font-size:14px">A classmate asks: “If satellites can pass updates to each other, why doesn’t a single ground station become as good as having one in every country?” Write two or three sentences, then compare.</label>
-<textarea id="bown" placeholder="Type your explanation here"></textarea>
-<div class="ctl"><button type="button" id="bshow">Compare with a model answer</button></div>
-<div id="bmodel" hidden>
-<p style="font-size:14px;margin:10px 0 4px"><b>A model answer.</b> Links let any satellite in a plane bring the model in or send the plane’s updates down, so a plane no longer waits for each satellite’s own passes. But the links stay inside the plane. When none of the plane’s satellites is over the station, which is most of the day, the plane cannot reach the server at all, so every round still waits for the planes whose windows come last. Links help most when some satellite of every plane can almost always reach the server, for example a server in a higher orbit.</p>
-<p class="cap" style="margin:0">Check your version against it:</p>
-<div class="inl" style="flex-direction:column;align-items:flex-start">
-<label><input type="checkbox"> I said links let any satellite of a plane use its pass for the whole plane.</label>
-<label><input type="checkbox"> I said links cannot help when the whole plane is out of view.</label>
-<label><input type="checkbox"> I said where links help most: a server that each plane can nearly always reach.</label>
-</div>
-</div>
-</div>
-</section>
-<p class="go" data-lv="1"><button type="button" class="p" data-go="2" data-jump>Continue to Intermediate: Apply &amp; Analyze →</button></p>
-
-<section class="box sec nw" id="s3" data-lv="2">
-<h2>3 One round on the timeline</h2>
-<p class="cap" style="margin:0 0 8px">Four planes of 6 satellites (24 in all), with an orbital period of 95 minutes as in Module 2. With one ground station, each plane comes into view in a window every 24 / (windows a day) hours, at a random first time; in a window, its satellites pass one after another, 95 / 6 ≈ 16 minutes apart, for 5 minutes each, on each of the window’s orbits. With a server on a higher satellite, one satellite of every plane is always in view, taking turns. Training takes 10 minutes. Pick how updates travel and watch the first round.</p>
-<div class="ctl" id="m7meth" role="group" aria-label="How updates travel" style="margin:0 0 6px"><button type="button" data-m="direct">No links</button><button type="button" data-m="relay">Links, each update on its own</button><button type="button" data-m="agg" class="p">Links with partial sums</button></div>
-<div class="ctl" id="m7srv" role="group" aria-label="Where the server is" style="margin:0 0 8px"><button type="button" data-s="gs" class="p">Server: one ground station</button><button type="button" data-s="sat">Server: a satellite in a higher orbit</button></div>
-<p class="cap" style="margin:0 0 8px">With the server on a satellite in a higher orbit, the global model is kept and averaged in space instead of at a ground station, and no plane has to wait for a window. In this model the server always has one satellite of every plane in view: the satellites of a plane take turns, each in view for 95 / 6 ≈ 16 minutes of every orbit, so exactly one of them can talk to the server at any moment. Windows a day and Orbits per window apply only to the ground station; Time per hop still applies. Without links, a satellite still has to wait for its own turn twice, once to receive the model and once, after training, to hand in its update. With links, the satellite in view brings the model into its plane, the ring passes it on and gathers the updates, and whichever satellite is in view when they arrive hands them in. This is the near-persistent case of Matthiesen et al. (2024).</p>
-<p class="cap" style="margin:0 0 2px"><b>Reading the figure.</b></p>
-<ul class="cap" style="margin:0 0 8px;padding-left:20px">
-<li>Each row is a satellite, grouped by plane.</li>
-<li>Grey bars are the times it can talk to the server.</li>
-<li>A blue dot is when it receives the model; a green dot is when its update reaches the server.</li>
-<li>Without links each satellite needs two of its own passes, one to receive the model and one to hand in its update. With links a plane needs only one satellite in view to bring the model in and one to take the updates down.</li>
-<li>A red ring marks the sink (with partial sums only): the satellite that takes the plane’s combined sum down. It is chosen as the one whose pass, or turn in view, comes soonest after the whole sum can reach it.</li>
-<li>The dashed line is when the round ends: the moment the last update has arrived.</li>
-<li>The three counters show the round’s length, how many uploads the server received, and how many messages crossed the links.</li>
-</ul>
-<svg id="tl7" style="max-width:760px" viewBox="0 0 560 420" role="img" aria-label="Passes of 24 satellites in 4 planes and how the first round plays out"></svg>
-<div class="lg" id="tl7l"></div>
-<div class="two" style="margin-top:8px">
-<div>
-<div class="sl v"><label for="w7">Windows a day (ground station)</label><input id="w7" type="range" min="1" max="6" step="1" value="2"><output></output></div>
-<div class="sl v"><label for="o7">Orbits per window</label><input id="o7" type="range" min="1" max="4" step="1" value="2"><output></output></div>
-<div class="sl v"><label for="h7">Time per hop on a link</label><input id="h7" type="range" min="0.5" max="20" step="0.5" value="1"><output></output></div>
-<div class="ctl"><button type="button" id="ncp7">New contact pattern</button></div>
-</div>
-<div><div class="stats" id="st7"></div></div>
-</div>
-<div class="lc" id="lcbox-m7tl">
-<p><span class="lk">Try</span>Switch between the three ways of moving updates, first with the ground station and then with the satellite server. Then raise <b>Windows a day</b>, and after that <b>Time per hop on a link</b>.</p>
-<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="lc-m7tl"></span></p>
-<p><span class="lk">Takeaway</span>Links remove the wait for each satellite’s own second pass, but not the wait for each plane’s window: with one ground station the round still lasts until the last plane comes into view. Links pay off most when the server can see every plane all the time.</p>
-</div>
-<p class="cap est" style="margin:6px 0 8px;font-style:italic">Not exact: a simplified contact model with regular windows and passes, shown to illustrate a trend.</p>
-<div class="dv"><b>Developer view</b> <span class="cap">The passes and how one round is planned for each way of moving updates.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def make_passes(o, cs):
-    """The passes [start, end] of every satellite, in hours. server "gs": each plane comes into view in a window every
-    24 / wpd hours, spanning `orb` orbits, its satellites passing TO / S apart for L hours each. server "sat": one
-    satellite of every plane is always in view; they take turns, TO / S hours each per orbit."""
-    r, S = rng(cs * 911), o["S"]
-    ps = [[] for _ in range(o["NP"] * S)]
-    for p in range(o["NP"]):
-        off, lead, ph = r() * (24 / o["wpd"]), math.floor(r() * S), r() * TO
-        for j in range(S):
-            slot, k = ((j - lead + S) % S) * TO / S, p * S + j
-            if o["server"] == "sat":
-                m = -1
-                while ph + slot + m * TO &lt; o["H"] + 48:
-                    ps[k].append((ph + slot + m * TO, ph + slot + m * TO + TO / S))
-                    m += 1
-            else:
-                m = 0
-                while off + m * 24 / o["wpd"] &lt; o["H"] + 48:
-                    for rr in range(o["orb"]):
-                        s = off + m * 24 / o["wpd"] + rr * TO + slot
-                        ps[k].append((s, s + o["L"]))
-                    m += 1
-    return ps
-
-def first_time(pl, x):
-    """The first moment at or after x when a satellite with these passes can talk to the server."""
-    for s, e in pl:
-        if e &gt;= x:
-            return max(x, s)
-    return math.inf
-
-def soonest_sink(plane):
-    """The built-in sink rule: the satellite whose pass comes soonest after the plane's aggregate can reach it."""
-    best, bt = 0, math.inf
-    for i in range(plane["S"]):
-        t = plane["next"](i, plane["ready_at"](i))
-        if t &lt; bt:
-            best, bt = i, t
-    return best
-
-def plan_round(method, ps, t0, o, sink_rule=None):
-    """method: "direct" (no links between satellites), "relay" (each update forwarded on its own over the links)
-    or "agg" (partial sums on the way to one sink satellite per plane)."""
-    S, K = o["S"], o["NP"] * o["S"]
-    recv, ready, deliver = [0.0] * K, [0.0] * K, [0.0] * K
-    gs, isl_model, isl_up, sinks = 0, 0, 0, []
-    if method == "direct":
-        for k in range(K):
-            recv[k] = first_time(ps[k], t0)
-            ready[k] = recv[k] + o["tau"]
-            deliver[k] = first_time(ps[k], ready[k])
-            gs += 1
-    else:
-        for p in range(o["NP"]):
-            base, a, js = p * S, math.inf, 0
-            for j in range(S):
-                f = first_time(ps[base + j], t0)
-                if f &lt; a:
-                    a, js = f, j                           # the model enters the plane here
-            for j in range(S):
-                recv[base + j] = a + o["h"] * ring_dist(j, js, S)
-                ready[base + j] = recv[base + j] + o["tau"]
-            isl_model += S - 1
-            if method == "relay":
-                for j in range(S):
-                    bt, bi = math.inf, 0
-                    for i in range(S):
-                        t = first_time(ps[base + i], ready[base + j] + o["h"] * ring_dist(j, i, S))
-                        if t &lt; bt:
-                            bt, bi = t, i
-                    deliver[base + j] = bt
-                    isl_up += ring_dist(j, bi, S)
-                    gs += 1
-            else:
-                rd = ready[base:base + S]
-                def window(i, t, base=base):
-                    for s, e in ps[base + i]:
-                        if e &gt;= t:
-                            return {"start": s, "end": e}
-                    return {"start": math.inf, "end": math.inf}
-                plane = {"plane": p, "S": S, "h": o["h"], "tau": o["tau"], "ready": list(rd), "window": window,
-                         "ready_at": lambda i, rd=rd: max(rd[q] + o["h"] * ring_dist(q, i, S) for q in range(S)),
-                         "next": lambda i, t, base=base: first_time(ps[base + i], t)}
-                sk = (sink_rule or soonest_sink)(plane)
-                td = plane["next"](sk, plane["ready_at"](sk))
-                for j in range(S):
-                    deliver[base + j] = td
-                isl_up += S - 1
-                gs += 1
-                sinks.append(sk)
-    return {"recv": recv, "ready": ready, "deliver": deliver, "end": max(deliver), "gs_uploads": gs,
-            "isl_model": isl_model, "isl_up": isl_up, "sinks": sinks}</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-round-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-round-state"></pre></details></div>
-</section>
-
-<section class="box sec nw" id="s4" data-lv="2">
-<h2>4 Train through the links</h2>
-<p class="cap" style="margin:0 0 8px">The same contacts, now trained for 72 hours with synchronous FedAvg: every round all 24 satellites train E = 20 local steps with η = 0.5 on their 50 images of Module 3’s toy. With the switch on, each plane holds one class (plane 1 class A, plane 2 B, and so on). On this easy toy the accuracy reaches its ceiling of about 86% after the very first round, so the charts follow the <b>test loss</b> (cross-entropy), which keeps falling as rounds go by: lower means more confident correct answers.</p>
-<div class="two">
-<div><svg id="cv7" viewBox="0 0 360 200" role="img" aria-label="Test loss against hours for the three ways of moving updates"></svg><div class="lg" id="cv7l"></div></div>
-<div><svg id="rc7" viewBox="0 0 360 200" role="img" aria-label="Rounds completed against hours"></svg><p class="cap" style="margin:2px 0 0">Rounds completed against hours (same colors).</p>
-<div class="inl"><label><input type="checkbox" id="tied7" checked> Data depends on the plane (each plane holds one class)</label></div></div>
-</div>
-<div class="scroll" style="margin-top:10px"><table class="wrap" id="tb7"></table></div>
-<div class="lc" id="lcbox-m7run">
-<p><span class="lk">Try</span>Compare the curves and the table. Then go back to section 3 and switch the server to the satellite in a higher orbit, or change <b>Windows a day</b>; this section follows those settings. Turn off <b>Data depends on the plane</b> to compare.</p>
-<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="v7"></span></p>
-<p><span class="lk">Takeaway</span>Links speed up training by letting each plane report in one window, and partial sums give exactly the same model with far fewer uploads. How much time links save depends on how often the server can reach each plane.</p>
-</div>
-
-<p class="cap"><b>Reading the results.</b> The dashed green line (partial sums) lies on top of the yellow one (each update on its own): with the same passes they finish rounds at the same times. Every way of moving updates computes the same average, so after the same number of rounds the model is the same; links change only how soon each round ends and how many messages it takes.</p>
-<p class="cap est" style="margin:6px 0 8px;font-style:italic">Not exact: simulated on the lesson’s simple model, shown to illustrate a trend.</p>
-<div class="dv"><b>Developer view</b> <span class="cap">The training run and the measures in the table.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def run_isl(method="agg", server="gs", NP=4, S=6, L=5 / 60, wpd=2, orb=2, tau=10 / 60, h=1 / 60, tied=True, H=72, cs=1, sink_rule=None):
-    """Synchronous FedAvg round after round until the clock passes H hours. The average is the same whichever way
-    the updates travel; only the time a round takes and the number of messages change."""
-    o = dict(server=server, NP=NP, S=S, L=L, wpd=wpd, orb=orb, tau=tau, h=h, H=H)
-    d = make_data(tied, NP, S)
-    ps = make_passes(o, cs)
-    n = sum(len(y) for _, y in d["clients"])
-    W, t0, rounds, gs, isl, lens = torch.zeros(C, 3), 0.0, 0, 0, 0, []
-    pts, loss = [(0.0, accuracy(W, d["test"]))], [(0.0, test_loss(W, d["test"]))]
-    while True:
-        pl = plan_round(method, ps, t0, o, sink_rule)
-        if not pl["end"] &lt;= H or rounds &gt;= 2000:
-            break
-        W = sum(len(y) / n * train(W, (X, y)) for X, y in d["clients"])
-        rounds, gs, isl = rounds + 1, gs + pl["gs_uploads"], isl + pl["isl_model"] + pl["isl_up"]
-        lens.append(pl["end"] - t0)
-        pts.append((pl["end"], accuracy(W, d["test"])))
-        loss.append((pl["end"], test_loss(W, d["test"])))
-        t0 = pl["end"]
-    return {"pts": pts, "loss": loss, "W": W, "rounds": rounds, "lens": lens, "gs_uploads": gs, "isl_messages": isl, "passes": ps}
-
-def test_loss(W, data):
-    """Mean cross-entropy loss on the test points (on this easy toy, accuracy tops out after the first round)."""
-    X, y = data
-    return F.cross_entropy(X @ W.T, y).item()
-
-def hours_to_loss(res, thr):
-    """Hours until the test loss first falls to thr or below (None if it never does)."""
-    return next((t for t, l in res["loss"] if l &lt;= thr), None)</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-run-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-run-state"></pre></details><details><summary>Complete PyTorch file for this module: save it as module7_pytorch.py and run it</summary><pre>"""Module 7 (inter-satellite links) in PyTorch: the same planes, passes, ways of moving updates and
+<div class="devbar"><label><input type="checkbox" id="dev"> Developer view</label><span class="cap" style="margin:0">Shows PyTorch code that gives the same results as each visualization, and the live values.</span></div>
+<div class="dv"><b>Developer view</b> <span class="cap">The whole module as one PyTorch file. Running it prints the same numbers as the visualizations on this page.</span><details><summary>Complete PyTorch file for this module: save it as module7_pytorch.py and run it</summary><pre>"""Module 7 (inter-satellite links) in PyTorch: the same planes, passes, ways of moving updates and
 results as the visualizations on the Module 7 page.
 
 Run it with:  python module7_pytorch.py
@@ -649,7 +378,7 @@ def accuracy(W, data):
     return (torch.argmax(X @ W.T, dim=1) == y).double().mean().item()
 
 def test_loss(W, data):
-    """Mean cross-entropy loss on the test points (on this easy toy, accuracy tops out after the first round)."""
+    """Mean cross-entropy loss on the test points (on this easy problem, accuracy tops out after the first round)."""
     X, y = data
     return F.cross_entropy(X @ W.T, y).item()
 
@@ -699,7 +428,7 @@ def over_patterns(n=5, first=1, loss_goal=0.4, **setting):
     got = [t for t in tl if t is not None]
     return {"hours_loss": tl, "hours_loss_median": median([math.inf if t is None else t for t in tl]) if len(got) * 2 &gt; n else None,
             "final_loss_median": median([r["loss"][-1][1] for r in runs]), "rounds": median([r["rounds"] for r in runs]),
-            "round_hours": median([median(r["lens"]) for r in runs]),
+            "round_hours": median([median(r["lens"]) for r in runs if r["rounds"]]),
             "gs_per_round": median([r["gs_uploads"] / r["rounds"] if r["rounds"] else 0 for r in runs]),
             "isl_per_round": median([r["isl_messages"] / r["rounds"] if r["rounds"] else 0 for r in runs])}
 
@@ -751,6 +480,278 @@ if __name__ == "__main__":
     r = run_design(dict(server="gs", wpd=2, orb=2, S=6, hop_min=1, tau_min=10, tied=True, hours=72), "agg", longest_window_sink)
     print("Studio, longest-window sink:", r["hours_loss_median"], r["rounds"])
 </pre></details></div>
+<section class="box sec obj" data-lv="1">
+<h2>Beginner goals</h2>
+<p class="cap" style="margin:0">The three levels follow Bloom’s Taxonomy. Read sections 1 and 2 and “What links cannot do”, then do the short activities at the end of this level.</p>
+<ul>
+<li><span class="bl">Remember</span><b>Define</b> inter-satellite link, cluster, sink, unicast relaying, partial aggregate and near-persistent connectivity, and <b>recall</b> the steps of one round in a linked plane.</li>
+<li><span class="bl">Understand</span><b>Explain</b> why summing on the way cuts traffic from growing with the square of the plane size to growing in step with it, and why links cannot reach a plane that is out of view.</li>
+</ul>
+</section>
+<section class="box sec obj" data-lv="2">
+<h2>Intermediate goals</h2>
+<p class="cap" style="margin:0">Use the preconfigured timeline and training demo in sections 3 and 4. Each guided experiment asks for a prediction first, then takes the median over five contact patterns.</p>
+<ul>
+<li><span class="bl">Apply</span><b>Calculate</b> the messages on the links of a ring and the chance an update survives several hops, and <b>predict</b> what the server’s location, the plane size and the hop time change before you <b>use</b> the demo to test it.</li>
+<li><span class="bl">Analyze</span><b>Break down</b> where a round’s time goes: waiting for a plane’s window, spreading the model, training and gathering the updates.</li>
+</ul>
+</section>
+<section class="box sec obj" data-lv="3">
+<h2>Advanced goals</h2>
+<p class="cap" style="margin:0">Read what else helps and the limits of this demo, then design your own constellation and schedule. The studio takes the median over five contact patterns and judges every run against having no links.</p>
+<ul>
+<li><span class="bl">Create</span><b>Design</b> where the server is, how the planes are linked and how updates travel, and <b>write</b> your own rule for choosing each plane’s sink satellite.</li>
+<li><span class="bl">Evaluate</span><b>Compare</b> your designs on time to train, rounds, uploads to the server and messages on the links, then <b>justify</b> one with evidence.</li>
+</ul>
+</section>
+
+<nav class="nav" id="nav" aria-label="Module sections"></nav>
+
+<section class="box sec" id="s1" data-lv="1">
+<h2>1 Satellites that talk to each other</h2>
+<p class="cap" style="margin:0 0 8px">An <b>inter-satellite link</b> (ISL) is a radio or laser link between two satellites. In this module each satellite links to the one ahead of it and the one behind it in the same orbit, so the satellites of one orbital plane form a ring. Matthiesen et al. (2024) treat such a linked plane as one <b>client cluster</b> and sort satellite federated learning into three cases by how the clusters reach the server:</p>
+<div class="loop l3">
+<div><b>Sporadic</b>A cluster can reach the server only for short spells, with long gaps in between. This is the usual case with one ground station, and without links each single satellite is its own cluster (Modules 4 to 6).</div>
+<div><b>Near-persistent</b>At least one satellite of each cluster can reach the server most of the time, for example a server on a satellite in a higher orbit. Synchronous FedAvg then works well again.</div>
+<div><b>Multi-hop between clusters</b>Planes also link to each other, so updates can hop across planes to whichever satellite can reach the server. The most powerful case and the hardest to route.</div>
+</div>
+<h3 class="sub">One round in a plane of 8 linked satellites</h3>
+<div class="steps" id="ringsteps" role="group" aria-label="Steps"><button type="button" class="st on">1 Model up</button><button type="button" class="st">2 Spread</button><button type="button" class="st">3 Train</button><button type="button" class="st">4 Sum on the way</button><button type="button" class="st">5 One message down</button></div>
+<div class="lc-say"><span class="lk">What you’re seeing</span><p class="say" id="ringsay" role="status"></p></div>
+<svg id="ringfig" style="max-width:640px" viewBox="0 0 560 300" role="img" aria-label="A ring of 8 satellites passing the model around and summing their updates toward one sink satellite"></svg>
+<div class="ctl"><button type="button" id="ringPrev">Back</button><button type="button" class="p" id="ringNext">Next</button></div>
+<div class="lc" id="lcbox-m7ring">
+<p><span class="lk">Try</span>Press <b>Next</b> through the five steps of one round in a plane of 8 linked satellites.</p>
+<p><span class="lk">Takeaway</span>Only one satellite needs to see the ground station. The model spreads around the ring, every satellite trains, the updates are summed on the way back, and one message carries the whole plane’s contribution down.</p>
+</div>
+<p class="cap">This is the scheme of Razmi et al. (2024) and of FedLEO (Elmahallawy and Luo, 2023): the model enters a plane through whichever satellite is in contact, travels along the links, every satellite trains, and the updates are gathered at a <b>sink</b> satellite that uploads them when it next passes the station. The sink is chosen ahead of time, because passes can be predicted from the orbits.</p>
+</section>
+
+<section class="box sec" id="s2" data-lv="1">
+<h2>2 Relay each update, or sum on the way</h2>
+<p class="cap" style="margin:0 0 8px">There are two ways to get a plane’s updates to the sink. <b>Unicast relaying</b> forwards each update on its own, hop by hop, so an update from the far side of the ring crosses many links. <b>In-network aggregation</b> has each satellite wait for the updates coming from behind it, add its own, and pass on one <b>partial aggregate</b>: a single message that holds the weighted sum of all the updates collected so far. Each satellite adds its own update, weighted by its share of the data, to the partial aggregate it received and passes the result on, so the message stays the size of one update however many updates it holds. FedAvg needs only the weighted sum of the updates, so the sum of partial sums is exactly the same average. Adding up inside a group first and at the server second is a form of <b>hierarchical FL</b>. On the ground the middle layer is usually an edge server between the devices and the cloud (Liu et al., 2020); here it is the sink satellite.</p>
+<div class="sl v" style="max-width:420px"><label for="ls7">Satellites in the plane</label><input id="ls7" type="range" min="3" max="16" step="1" value="8"><output></output></div>
+<svg id="loadfig" style="max-width:680px" viewBox="0 0 560 230" role="img" aria-label="Messages on each link of a ring when updates are relayed one by one, and when they are summed on the way"></svg>
+<div class="two" style="margin-top:6px">
+<div><svg id="loadc" viewBox="0 0 360 200" role="img" aria-label="Messages on the links against the number of satellites in the plane"></svg><div class="lg" id="loadl"></div></div>
+<div><div class="lc" id="lcbox-m7load">
+<p><span class="lk">Try</span>Drag <b>Satellites in the plane</b> from 3 to 16 and compare the numbers on the links.</p>
+<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="loadv"></span></p>
+<p><span class="lk">Takeaway</span>Relaying every update on its own piles traffic onto the links next to the sink, and the total grows roughly with the square of the plane size. Summing on the way keeps every link at one message, because FedAvg needs only the weighted sum of the updates, not each one.</p>
+</div>
+
+<p class="cap"><b>Reading the figure.</b> The red dot is the sink. The number on each link is how many messages cross it. Relayed one by one, the links next to the sink carry almost every update; with partial sums every link carries exactly one message. The total grows with the square of the plane size in the first case and in step with it in the second, as Matthiesen et al. point out. In Razmi et al.’s simulations, aggregation alone cut the traffic by about 91%, and the ground station received 5 partial aggregates per round instead of 40 updates.</p></div>
+</div>
+<div class="dv"><b>Developer view</b> <span class="cap">Counting the messages on each link of the ring.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def ring_dist(a, b, S):
+    """Hops between satellites a and b on a ring of S satellites."""
+    d = abs(a - b)
+    return min(d, S - d)</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-loads-state"></pre></details></div>
+</section>
+
+<section class="box sec" id="s2b" data-lv="1">
+<h2>What links cannot do</h2>
+<p class="cap" style="margin:0 0 8px">Links let a plane use any of its satellites’ passes, but they cannot reach a plane when <em>none</em> of its satellites is in view. With one ground station, a whole plane comes into view only in windows: the Earth turns under each orbital plane, so a station meets a given plane twice a day, once on the northbound and once on the southbound side, for one or a few orbits each time. In between, the plane is out of reach for hours, links or not.</p>
+<div class="loop l2">
+<div><b>With a ground server</b>Links remove the wait for each satellite’s own second pass, but every round still waits for the plane whose window comes last. Razmi et al. found that links cut the convergence time with a ground server by up to about 50%.</div>
+<div><b>With a server in orbit</b>If the server sits on a satellite that some member of every plane can almost always see, a round is just spreading, training and gathering. Razmi et al. report that a server in low Earth orbit then converged almost immediately, and about seven times faster than earlier methods overall.</div>
+</div>
+</section>
+
+<section class="box sec nw" id="bact" data-lv="1">
+<h2>Recall and explain: check the Beginner level</h2>
+<p class="cap" style="margin:0">Four short activities on sections 1 and 2. Nothing is graded or saved.</p>
+<div class="act"><h3><span class="bl">Remember</span>Match each term to its meaning</h3><div id="bmatch"></div></div>
+<div class="act"><h3><span class="bl">Remember</span>Put one round in a linked plane in order</h3><div id="border"></div></div>
+<div class="act"><h3><span class="bl">Understand</span>Which way of moving updates does each statement describe?</h3><div id="bclass"></div></div>
+<div class="act"><h3><span class="bl">Understand</span>Explain it in your own words</h3><label for="bown" style="font-size:14px">A classmate asks: “If satellites can pass updates to each other, why doesn’t a single ground station become as good as having one in every country?” Write two or three sentences, then compare.</label>
+<textarea id="bown" placeholder="Type your explanation here"></textarea>
+<div class="ctl"><button type="button" id="bshow">Compare with a model answer</button></div>
+<div id="bmodel" hidden>
+<p style="font-size:14px;margin:10px 0 4px"><b>A model answer.</b> Links let any satellite in a plane bring the model in or send the plane’s updates down, so a plane no longer waits for each satellite’s own passes. But the links stay inside the plane. When none of the plane’s satellites is over the station, which is most of the day, the plane cannot reach the server at all, so every round still waits for the planes whose windows come last. Links help most when some satellite of every plane can almost always reach the server, for example a server in a higher orbit.</p>
+<p class="cap" style="margin:0">Check your version against it:</p>
+<div class="inl" style="flex-direction:column;align-items:flex-start">
+<label><input type="checkbox"> I said links let any satellite of a plane use its pass for the whole plane.</label>
+<label><input type="checkbox"> I said links cannot help when the whole plane is out of view.</label>
+<label><input type="checkbox"> I said where links help most: a server that each plane can nearly always reach.</label>
+</div>
+</div>
+</div>
+</section>
+<p class="go" data-lv="1"><button type="button" class="p" data-go="2" data-jump>Continue to Intermediate: Apply &amp; Analyze →</button></p>
+
+<section class="box sec nw" id="s3" data-lv="2">
+<h2>3 One round on the timeline</h2>
+<p class="cap" style="margin:0 0 8px">Four planes of 6 satellites (24 in all), with an orbital period of 95 minutes as in Module 2. With one ground station, each plane comes into view in a window every 24 / (windows a day) hours, at a random first time; in a window, its satellites pass one after another, 95 / 6 ≈ 16 minutes apart, for 5 minutes each, on each of the window’s orbits. With a server on a higher satellite, one satellite of every plane is always in view, taking turns. Training takes 10 minutes. Pick how updates travel and watch the first round.</p>
+<div class="ctl" id="m7meth" role="group" aria-label="How updates travel" style="margin:0 0 6px"><button type="button" data-m="direct">No links</button><button type="button" data-m="relay">Links, each update on its own</button><button type="button" data-m="agg" class="p">Links with partial sums</button></div>
+<div class="ctl" id="m7srv" role="group" aria-label="Where the server is" style="margin:0 0 8px"><button type="button" data-s="gs" class="p">Server: one ground station</button><button type="button" data-s="sat">Server: a satellite in a higher orbit</button></div>
+<p class="cap" style="margin:0 0 8px">With the server on a satellite in a higher orbit, the global model is kept and averaged in space instead of at a ground station, and no plane has to wait for a window. In this model the server always has one satellite of every plane in view: the satellites of a plane take turns, each in view for 95 / 6 ≈ 16 minutes of every orbit, so exactly one of them can talk to the server at any moment. Windows a day and Orbits per window apply only to the ground station; Time per hop still applies. Without links, a satellite still has to wait for its own turn twice, once to receive the model and once, after training, to hand in its update. With links, the satellite in view brings the model into its plane, the ring passes it on and gathers the updates, and whichever satellite is in view when they arrive hands them in. This is the near-persistent case of Matthiesen et al. (2024).</p>
+<p class="cap" style="margin:0 0 2px"><b>Reading the figure.</b></p>
+<ul class="cap" style="margin:0 0 8px;padding-left:20px">
+<li>Each row is a satellite, grouped by plane.</li>
+<li>Gray bars are the times it can talk to the server.</li>
+<li>A blue dot is when it receives the model; a green dot is when its update reaches the server.</li>
+<li>Without links each satellite needs two of its own passes, one to receive the model and one to hand in its update. With links a plane needs only one satellite in view to bring the model in and one to take the updates down.</li>
+<li>A red ring marks the sink (with partial sums only): the satellite that takes the plane’s combined sum down. It is chosen as the one whose pass, or turn in view, comes soonest after the whole sum can reach it.</li>
+<li>The dashed line is when the round ends: the moment the last update has arrived.</li>
+<li>The three counters show the round’s length, how many uploads the server received, and how many messages crossed the links.</li>
+</ul>
+<svg id="tl7" style="max-width:760px" viewBox="0 0 560 420" role="img" aria-label="Passes of 24 satellites in 4 planes and how the first round plays out"></svg>
+<div class="lg" id="tl7l"></div>
+<div class="two" style="margin-top:8px">
+<div>
+<div class="sl v"><label for="w7">Windows a day (ground station)</label><input id="w7" type="range" min="1" max="6" step="1" value="2"><output></output></div>
+<div class="sl v"><label for="o7">Orbits per window</label><input id="o7" type="range" min="1" max="4" step="1" value="2"><output></output></div>
+<div class="sl v"><label for="h7">Time per hop on a link</label><input id="h7" type="range" min="0.5" max="20" step="0.5" value="1"><output></output></div>
+<div class="ctl"><button type="button" id="ncp7">New contact pattern</button></div>
+</div>
+<div><div class="stats" id="st7"></div></div>
+</div>
+<div class="lc" id="lcbox-m7tl">
+<p><span class="lk">Try</span>Switch between the three ways of moving updates, first with the ground station and then with the satellite server. Then raise <b>Windows a day</b>, and after that <b>Time per hop on a link</b>.</p>
+<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="lc-m7tl"></span></p>
+<p><span class="lk">Takeaway</span>Links remove the wait for each satellite’s own second pass, but not the wait for each plane’s window: with one ground station the round still lasts until the last plane comes into view. Links pay off most when the server can see every plane all the time.</p>
+</div>
+<p class="cap est" style="margin:6px 0 8px;font-style:italic">Not exact: a simplified contact model with regular windows and passes, shown to illustrate a trend.</p>
+<div class="dv"><b>Developer view</b> <span class="cap">The passes and how one round is planned for each way of moving updates.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def make_passes(o, cs):
+    """The passes [start, end] of every satellite, in hours. server "gs": each plane comes into view in a window every
+    24 / wpd hours, spanning `orb` orbits, its satellites passing TO / S apart for L hours each. server "sat": one
+    satellite of every plane is always in view; they take turns, TO / S hours each per orbit."""
+    r, S = rng(cs * 911), o["S"]
+    ps = [[] for _ in range(o["NP"] * S)]
+    for p in range(o["NP"]):
+        off, lead, ph = r() * (24 / o["wpd"]), math.floor(r() * S), r() * TO
+        for j in range(S):
+            slot, k = ((j - lead + S) % S) * TO / S, p * S + j
+            if o["server"] == "sat":
+                m = -1
+                while ph + slot + m * TO &lt; o["H"] + 48:
+                    ps[k].append((ph + slot + m * TO, ph + slot + m * TO + TO / S))
+                    m += 1
+            else:
+                m = 0
+                while off + m * 24 / o["wpd"] &lt; o["H"] + 48:
+                    for rr in range(o["orb"]):
+                        s = off + m * 24 / o["wpd"] + rr * TO + slot
+                        ps[k].append((s, s + o["L"]))
+                    m += 1
+    return ps
+
+def first_time(pl, x):
+    """The first moment at or after x when a satellite with these passes can talk to the server."""
+    for s, e in pl:
+        if e &gt;= x:
+            return max(x, s)
+    return math.inf
+
+def soonest_sink(plane):
+    """The built-in sink rule: the satellite whose pass comes soonest after the plane's aggregate can reach it."""
+    best, bt = 0, math.inf
+    for i in range(plane["S"]):
+        t = plane["next"](i, plane["ready_at"](i))
+        if t &lt; bt:
+            best, bt = i, t
+    return best
+
+def plan_round(method, ps, t0, o, sink_rule=None):
+    """method: "direct" (no links between satellites), "relay" (each update forwarded on its own over the links)
+    or "agg" (partial sums on the way to one sink satellite per plane)."""
+    S, K = o["S"], o["NP"] * o["S"]
+    recv, ready, deliver = [0.0] * K, [0.0] * K, [0.0] * K
+    gs, isl_model, isl_up, sinks = 0, 0, 0, []
+    if method == "direct":
+        for k in range(K):
+            recv[k] = first_time(ps[k], t0)
+            ready[k] = recv[k] + o["tau"]
+            deliver[k] = first_time(ps[k], ready[k])
+            gs += 1
+    else:
+        for p in range(o["NP"]):
+            base, a, js = p * S, math.inf, 0
+            for j in range(S):
+                f = first_time(ps[base + j], t0)
+                if f &lt; a:
+                    a, js = f, j                           # the model enters the plane here
+            for j in range(S):
+                recv[base + j] = a + o["h"] * ring_dist(j, js, S)
+                ready[base + j] = recv[base + j] + o["tau"]
+            isl_model += S - 1
+            if method == "relay":
+                for j in range(S):
+                    bt, bi = math.inf, 0
+                    for i in range(S):
+                        t = first_time(ps[base + i], ready[base + j] + o["h"] * ring_dist(j, i, S))
+                        if t &lt; bt:
+                            bt, bi = t, i
+                    deliver[base + j] = bt
+                    isl_up += ring_dist(j, bi, S)
+                    gs += 1
+            else:
+                rd = ready[base:base + S]
+                def window(i, t, base=base):
+                    for s, e in ps[base + i]:
+                        if e &gt;= t:
+                            return {"start": s, "end": e}
+                    return {"start": math.inf, "end": math.inf}
+                plane = {"plane": p, "S": S, "h": o["h"], "tau": o["tau"], "ready": list(rd), "window": window,
+                         "ready_at": lambda i, rd=rd: max(rd[q] + o["h"] * ring_dist(q, i, S) for q in range(S)),
+                         "next": lambda i, t, base=base: first_time(ps[base + i], t)}
+                sk = (sink_rule or soonest_sink)(plane)
+                td = plane["next"](sk, plane["ready_at"](sk))
+                for j in range(S):
+                    deliver[base + j] = td
+                isl_up += S - 1
+                gs += 1
+                sinks.append(sk)
+    return {"recv": recv, "ready": ready, "deliver": deliver, "end": max(deliver), "gs_uploads": gs,
+            "isl_model": isl_model, "isl_up": isl_up, "sinks": sinks}</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-round-state"></pre></details></div>
+</section>
+
+<section class="box sec nw" id="s4" data-lv="2">
+<h2>4 Train through the links</h2>
+<p class="cap" style="margin:0 0 8px">The same contacts, now trained for 72 hours with synchronous FedAvg: every round all 24 satellites train E = 20 local steps with η = 0.5 on their 50 images of Module 3’s classification problem. With the switch on, each plane holds one class (plane 1 class A, plane 2 B, and so on). On this easy problem the accuracy reaches its ceiling of about 86% after the very first round, so the charts follow the <b>test loss</b> (cross-entropy), which keeps falling as rounds go by: lower means more confident correct answers.</p>
+<div class="two">
+<div><svg id="cv7" viewBox="0 0 360 200" role="img" aria-label="Test loss against hours for the three ways of moving updates"></svg><div class="lg" id="cv7l"></div></div>
+<div><svg id="rc7" viewBox="0 0 360 200" role="img" aria-label="Rounds completed against hours"></svg><p class="cap" style="margin:2px 0 0">Rounds completed against hours (same colors).</p>
+<div class="inl"><label><input type="checkbox" id="tied7" checked> Data depends on the plane (each plane holds one class)</label></div></div>
+</div>
+<div class="scroll" style="margin-top:10px"><table class="wrap" id="tb7"></table></div>
+<div class="lc" id="lcbox-m7run">
+<p><span class="lk">Try</span>Compare the curves and the table. Then go back to section 3 and switch the server to the satellite in a higher orbit, or change <b>Windows a day</b>; this section follows those settings. Turn off <b>Data depends on the plane</b> to compare.</p>
+<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="v7"></span></p>
+<p><span class="lk">Takeaway</span>Links speed up training by letting each plane report in one window, and partial sums give exactly the same model with far fewer uploads. How much time links save depends on how often the server can reach each plane.</p>
+</div>
+
+<p class="cap"><b>Reading the results.</b> The dashed green line (partial sums) lies on top of the yellow one (each update on its own): with the same passes they finish rounds at the same times. Every way of moving updates computes the same average, so after the same number of rounds the model is the same; links change only how soon each round ends and how many messages it takes.</p>
+<p class="cap est" style="margin:6px 0 8px;font-style:italic">Not exact: simulated on the lesson’s simple model, shown to illustrate a trend.</p>
+<div class="dv"><b>Developer view</b> <span class="cap">The training run and the measures in the table.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def run_isl(method="agg", server="gs", NP=4, S=6, L=5 / 60, wpd=2, orb=2, tau=10 / 60, h=1 / 60, tied=True, H=72, cs=1, sink_rule=None):
+    """Synchronous FedAvg round after round until the clock passes H hours. The average is the same whichever way
+    the updates travel; only the time a round takes and the number of messages change."""
+    o = dict(server=server, NP=NP, S=S, L=L, wpd=wpd, orb=orb, tau=tau, h=h, H=H)
+    d = make_data(tied, NP, S)
+    ps = make_passes(o, cs)
+    n = sum(len(y) for _, y in d["clients"])
+    W, t0, rounds, gs, isl, lens = torch.zeros(C, 3), 0.0, 0, 0, 0, []
+    pts, loss = [(0.0, accuracy(W, d["test"]))], [(0.0, test_loss(W, d["test"]))]
+    while True:
+        pl = plan_round(method, ps, t0, o, sink_rule)
+        if not pl["end"] &lt;= H or rounds &gt;= 2000:
+            break
+        W = sum(len(y) / n * train(W, (X, y)) for X, y in d["clients"])
+        rounds, gs, isl = rounds + 1, gs + pl["gs_uploads"], isl + pl["isl_model"] + pl["isl_up"]
+        lens.append(pl["end"] - t0)
+        pts.append((pl["end"], accuracy(W, d["test"])))
+        loss.append((pl["end"], test_loss(W, d["test"])))
+        t0 = pl["end"]
+    return {"pts": pts, "loss": loss, "W": W, "rounds": rounds, "lens": lens, "gs_uploads": gs, "isl_messages": isl, "passes": ps}
+
+def test_loss(W, data):
+    """Mean cross-entropy loss on the test points (on this easy problem, accuracy tops out after the first round)."""
+    X, y = data
+    return F.cross_entropy(X @ W.T, y).item()
+
+def hours_to_loss(res, thr):
+    """Hours until the test loss first falls to thr or below (None if it never does)."""
+    return next((t for t, l in res["loss"] if l &lt;= thr), None)</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-run-state"></pre></details></div>
 </section>
 
 <section class="box sec" id="s5" data-lv="2">
@@ -795,7 +796,7 @@ if __name__ == "__main__":
     got = [t for t in tl if t is not None]
     return {"hours_loss": tl, "hours_loss_median": median([math.inf if t is None else t for t in tl]) if len(got) * 2 &gt; n else None,
             "final_loss_median": median([r["loss"][-1][1] for r in runs]), "rounds": median([r["rounds"] for r in runs]),
-            "round_hours": median([median(r["lens"]) for r in runs]),
+            "round_hours": median([median(r["lens"]) for r in runs if r["rounds"]]),
             "gs_per_round": median([r["gs_uploads"] / r["rounds"] if r["rounds"] else 0 for r in runs]),
             "isl_per_round": median([r["isl_messages"] / r["rounds"] if r["rounds"] else 0 for r in runs])}
 
@@ -810,7 +811,7 @@ EXPERIMENTS = {
     "hop": [dict(method="agg", h=m / 60) for m in (1, 5, 15)],
 
 def experiment(key):
-    return [over_patterns(**setting) for setting in EXPERIMENTS[key]]</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-lab-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab-state"></pre></details></div>
+    return [over_patterns(**setting) for setting in EXPERIMENTS[key]]</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab-state"></pre></details></div>
 </section>
 <p class="go" data-lv="2"><button type="button" class="p" data-go="3" data-jump>Continue to Advanced: Evaluate &amp; Create →</button></p>
 
@@ -818,13 +819,13 @@ def experiment(key):
 <h2>6 What else helps</h2>
 <div class="loop l2">
 <div><b>Choose the sink from the predicted passes</b>Razmi et al. pick as sink the satellite that will have the longest window to the server, so the upload has the most time to finish. FedLEO schedules sinks from predicted visibility too, and cut the time to converge from 72 to 15 hours against an earlier links-based method with a realistically placed ground station (Elmahallawy and Luo, 2023).</div>
-<div><b>Plan for broken links</b>Routes over several hops fail more often than one link. Razmi et al. compare passing a failed message to a neighbour with choosing a new sink; the second cut the time spent recovering by about 4.5 times. A lost partial sum loses every update inside it, so the cost of a failure grows with what the message carries.</div>
+<div><b>Plan for broken links</b>Routes over several hops fail more often than one link. Razmi et al. compare passing a failed message to a neighbor with choosing a new sink; the second cut the time spent recovering by about 4.5 times. A lost partial sum loses every update inside it, so the cost of a failure grows with what the message carries.</div>
 <div><b>Send less in each message</b>Each plane can sparsify its update, sending only its largest changes (Module 1). Razmi et al. combine this with aggregation; aggregation alone saved about 91% of the traffic.</div>
 <div><b>Link the planes too</b>Links between planes let updates hop to whichever plane is in view, Matthiesen et al.’s third case. It offers the most speed, but routing across moving planes is hard, and copies of an update arriving by two paths must not be counted twice in a sum.</div>
 <div><b>Use more ground stations and schedule them</b>FedSpace (So et al., 2022) uses 12 ground stations and predicted contacts to decide when to aggregate, trading satellite idleness against staleness. Against synchronous FL and FedBuff it reports reaching the same accuracy 16.5 and 1.7 times sooner.</div>
 <div><b>Go asynchronous when visits are sparse</b>Razmi et al. also run the clusters asynchronously when the server sees them rarely, with a minimum time between a cluster’s updates so a few clusters do not dominate. That brings back Module 5’s staleness questions.</div>
-<div><b>Drop the server</b>In fully decentralized learning there is no server: each satellite trains, then averages its model with its neighbours’ over the links, round after round, until the models agree (Kairouz et al., 2021). Training then needs no ground contact at all. The cost is speed: better-connected networks reach agreement faster, and a ring, where an update moves one hop per exchange, is about as poorly connected as a network gets. Someone still has to decide what model to train and with which settings.</div>
-<div><b>Mind what a partial sum reveals</b>The satellite that starts a chain passes on its own update alone, so the next satellite sees it in the clear, and each later partial sum mixes in only a few more. Inside one operator’s constellation that may not matter. When planes belong to different owners (Module 2, section 7), secure aggregation fits summing on the way: each satellite adds random masks agreed in pairs with other satellites, which cancel only once both updates of every pair are in the sum (Bonawitz et al., 2017; Module 1, section 7). A satellite that drops out mid-round leaves its masks uncancelled, which is why that protocol includes a recovery step.</div>
+<div><b>Drop the server</b>In fully decentralized learning there is no server: each satellite trains, then averages its model with its neighbors’ over the links, round after round, until the models agree (Kairouz et al., 2021). Training then needs no ground contact at all. The cost is speed: better-connected networks reach agreement faster, and a ring, where an update moves one hop per exchange, is about as poorly connected as a network gets. Someone still has to decide what model to train and with which settings.</div>
+<div><b>Mind what a partial sum reveals</b>The satellite that starts a chain passes on its own update alone, so the next satellite sees it in the clear, and each later partial sum mixes in only a few more. Inside one operator’s constellation that may not matter. When planes belong to different owners (Module 2, section 7), secure aggregation fits summing on the way: each satellite adds random masks agreed in pairs with other satellites, which cancel only once both updates of every pair are in the sum (Bonawitz et al., 2017; Module 1, section 7). A satellite that drops out mid-round leaves its masks uncanceled, which is why that protocol includes a recovery step.</div>
 
 </div>
 </section>
@@ -834,8 +835,8 @@ def experiment(key):
 <ul class="cap" style="margin:4px 0 0;padding-left:20px">
 <li>The contact model is simplified: windows come at regular times, every pass lasts 5 minutes, and satellites in a plane pass exactly 16 minutes apart. Real windows depend on the station’s latitude and the orbit, and can be computed from orbital mechanics.</li>
 <li>Every hop takes the same time and never fails, and an upload takes no time once a pass has started. Real links have limited rates and can drop messages (section 6). Because uploads are instant here, choosing the sink with the longest pass, as Razmi et al. do to leave time for the upload, brings no benefit in this demo; in the studio it waits longer for nothing (about 56 hours to loss 0.40 against 41).</li>
-<li>Links join only neighbours in the same plane; there are no links between planes.</li>
-<li>Rounds are synchronous FedAvg with every satellite taking part. On this easy toy accuracy reaches its ceiling after one round, so the test loss shows progress; a deep network would need many more rounds, which makes the time per round matter even more.</li>
+<li>Links join only neighbors in the same plane; there are no links between planes.</li>
+<li>Rounds are synchronous FedAvg with every satellite taking part. On this easy problem accuracy reaches its ceiling after one round, so the test loss shows progress; a deep network would need many more rounds, which makes the time per round matter even more.</li>
 <li>Every number in the text is a median over contact patterns 1 to 5 with the default settings; another pattern moves them a little.</li>
 </ul>
 </section>
@@ -874,7 +875,7 @@ def experiment(key):
 </div>
 <div class="scroll" style="margin-top:10px"><table class="wrap" id="sttbl"></table></div>
 <p style="font-size:14px;margin:10px 0 0" id="stbest" role="status"></p>
-<p class="cap est" style="margin:6px 0 0;font-style:italic">Not exact: medians over 5 random contact patterns on a toy problem with a simplified contact model. The chart shows pattern 1.</p>
+<p class="cap est" style="margin:6px 0 0;font-style:italic">Not exact: medians over 5 random contact patterns on a simplified problem with a simplified contact model. The chart shows pattern 1.</p>
 <div class="act"><h3><span class="bl">Evaluate</span>Justify your choice</h3>
 <p class="cap" style="margin:0">Pick the design you would recommend and defend it. Nothing is saved; use the button to collect your table and reasoning as text you can copy.</p>
 <label for="stW1" style="font-size:14px;display:block;margin-top:8px"><b>Claim.</b> Which design would you choose for this goal?</label><textarea id="stW1"></textarea>
@@ -904,7 +905,7 @@ def over_patterns(n=5, first=1, loss_goal=0.4, **setting):
     got = [t for t in tl if t is not None]
     return {"hours_loss": tl, "hours_loss_median": median([math.inf if t is None else t for t in tl]) if len(got) * 2 &gt; n else None,
             "final_loss_median": median([r["loss"][-1][1] for r in runs]), "rounds": median([r["rounds"] for r in runs]),
-            "round_hours": median([median(r["lens"]) for r in runs]),
+            "round_hours": median([median(r["lens"]) for r in runs if r["rounds"]]),
             "gs_per_round": median([r["gs_uploads"] / r["rounds"] if r["rounds"] else 0 for r in runs]),
             "isl_per_round": median([r["isl_messages"] / r["rounds"] if r["rounds"] else 0 for r in runs])}
 
@@ -918,7 +919,7 @@ def longest_window_sink(plane):
         left = w["end"] - max(w["start"], t)
         if left &gt; bl:
             best, bl = i, left
-    return best</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-st-code"></pre></details><details><summary>Rule used by the latest run</summary><pre id="dv-st-rule"></pre></details><details><summary>Live values of the latest run</summary><pre id="dv-st-state"></pre></details></div>
+    return best</pre></details><details><summary>Rule used by the latest run</summary><pre id="dv-st-rule"></pre></details><details><summary>Live values of the latest run</summary><pre id="dv-st-state"></pre></details></div>
 </section>
 
 <section class="box sec" id="keypoints">
@@ -1010,7 +1011,7 @@ def longest_window_sink(plane):
 <h2>Sources for this module</h2>
 <ul class="cap" style="margin:4px 0 0;padding-left:20px">
 <li>B. Matthiesen, N. Razmi, I. Leyva-Mayorga, A. Dekorsy and P. Popovski, “Federated Learning in Satellite Constellations,” <i>IEEE Network</i>, vol. 38, no. 2, 2024. <a href="https://arxiv.org/abs/2206.00307">arXiv:2206.00307</a>. The three connectivity cases, clusters joined by links, in-network aggregation and its quadratic-versus-linear traffic.</li>
-<li>N. Razmi, B. Matthiesen, A. Dekorsy and P. Popovski, “On-board Federated Learning for Satellite Clusters with Inter-Satellite Links,” 2024 (extended version of an IEEE ICC 2022 paper). <a href="https://arxiv.org/abs/2307.08346">arXiv:2307.08346</a>. Sinks, aggregation trees, failure handling, sparsification, and the speedups with ground and orbit servers.</li>
+<li>N. Razmi, B. Matthiesen, A. Dekorsy and P. Popovski, “On-Board Federated Learning for Satellite Clusters With Inter-Satellite Links,” IEEE Transactions on Communications, vol. 72, no. 6, pp. 3408–3424, 2024. <a href="https://arxiv.org/abs/2307.08346">arXiv:2307.08346</a>. Sinks, aggregation trees, failure handling, sparsification, and the speedups with ground and orbit servers.</li>
 <li>M. Elmahallawy and T. Luo, “Optimizing Federated Learning in LEO Satellite Constellations via Intra-Plane Model Propagation and Sink Satellite Scheduling,” 2023. <a href="https://arxiv.org/abs/2302.13447">arXiv:2302.13447</a>. FedLEO.</li>
 <li>J. So, K. Hsieh, B. Arzani, S. Noghabi, S. Avestimehr and R. Chandra, “FedSpace: An Efficient Federated Learning Framework at Satellites and Ground Stations,” 2022. <a href="https://arxiv.org/abs/2202.01267">arXiv:2202.01267</a>. Scheduling aggregation across many ground stations.</li>
 <li>J. Wang, T. Ouyang, S. Yu, F. Zhang, L. Cao and X. Chen, “Age-Aware and Energy-Constrained Optimization for Routing and Computation Offloading in LEO Satellite Networks,” <i>IEEE Transactions on Mobile Computing</i>, 2026. Multi-hop routing over inter-satellite links.</li>
@@ -1168,7 +1169,7 @@ function dot(col) { return '<span class="dot" style="background:' + cv(col) + '"
 
 /* ---------- developer view ---------- */
 function srcOf() { return Array.prototype.map.call(arguments, function (f) { return f.toString(); }).join('\n\n'); }
-function show(id, obj) { var e = $(id); if (e) e.textContent = typeof obj === 'string' ? obj : JSON.stringify(r3all(obj), null, 2); }
+function show(id, obj) { var e = $(id); if (e) { e.__raw = typeof obj === 'string' ? null : obj; e.textContent = typeof obj === 'string' ? obj : JSON.stringify(r3all(obj), null, 2); } }
 function initDev(code) {                                   // code: { key: [functions shown for that panel] }
   var k; for (k in code) show('dv-' + k + '-code', srcOf.apply(null, code[k]));
   $('dev').onchange = function () { document.body.classList.toggle('dev', this.checked); };
@@ -1383,7 +1384,7 @@ function firstTime(pl, x) {
   for (var i = 0; i < pl.length; i++) if (pl[i][1] >= x) return Math.max(x, pl[i][0]);
   return Infinity;
 }
-/* Hops between satellites a and b on a ring of S satellites (links to both neighbours). */
+/* Hops between satellites a and b on a ring of S satellites (links to both neighbors). */
 function ringDist(a, b, S) { var d = Math.abs(a - b); return Math.min(d, S - d); }
 function soonestSink(pl) {
   /* The built-in sink rule: the satellite whose pass comes soonest after the whole plane's aggregate can reach it. */
@@ -1443,7 +1444,7 @@ function runISL(o) {
   }
   return { pts: pts, loss: loss, W: W, test: d.test, rounds: rounds, lens: lens, gsUploads: gs, islMessages: isl, plans: plans, passes: ps };
 }
-/* Mean cross-entropy loss on the test points: lower means more confident correct answers. On this easy toy accuracy
+/* Mean cross-entropy loss on the test points: lower means more confident correct answers. On this easy problem accuracy
    reaches its ceiling (about 86%) after the first round, so the loss shows how far training has got. */
 function testLoss(w, d) { var s = 0; for (var i = 0; i < d.length; i++) s -= Math.log(probs(w, d[i])[d[i].c]); return s / d.length; }
 /* Hours until the test loss first falls to thr or below (null if it never does). */
@@ -1464,7 +1465,7 @@ function overPatterns(o, n, first) {
     runs: runs, hoursLoss: tl, hoursLossMedian: got.length * 2 > n ? median(tl.map(function (t) { return t === null ? Infinity : t; })) : null, reachedLoss: got.length,
     finalLossMedian: median(runs.map(function (r) { return r.loss[r.loss.length - 1][1]; })),
     finalMedian: median(runs.map(function (r) { return r.pts[r.pts.length - 1][1]; })), rounds: median(runs.map(function (r) { return r.rounds; })),
-    roundHours: median(runs.map(function (r) { return median(r.lens); })),
+    roundHours: median(runs.filter(function (r) { return r.rounds; }).map(function (r) { return median(r.lens); })),
     gsPerRound: median(runs.map(function (r) { return r.rounds ? r.gsUploads / r.rounds : 0; })),
     islPerRound: median(runs.map(function (r) { return r.rounds ? r.islMessages / r.rounds : 0; }))
   };
@@ -1487,7 +1488,7 @@ function arrowDefs(id, col) { return '<marker id="' + id + '" viewBox="0 0 10 10
 var RING = { i: 0, S: 8, entry: 0, sink: 7 };
 var M7SAY = [
   '<b>The model goes up.</b> Only one satellite of this plane, S1, is passing over the ground station. It receives the new global model.',
-  '<b>It spreads around the ring.</b> Each satellite forwards the model to its neighbour on the inter-satellite links. The number by each satellite is how many hops the model took to reach it: at most 4 in a ring of 8. That is 7 messages on the links.',
+  '<b>It spreads around the ring.</b> Each satellite forwards the model to its neighbor on the inter-satellite links. The number by each satellite is how many hops the model took to reach it: at most 4 in a ring of 8. That is 7 messages on the links.',
   '<b>Every satellite trains.</b> All eight train on their own images at the same time, while out of contact with the ground.',
   '<b>Partial sums flow to the sink.</b> S8 will be the next to pass over the station, so it is the sink. Each satellite adds its update to what it received and passes one message on; the number on each arrow is how many updates that message already holds. That is 7 more messages.',
   '<b>One message comes down.</b> S8 uploads a single partial aggregate that holds all 8 updates. Without links, each satellite would have had to wait for its own two passes: one to receive the model, one to send its update.'
@@ -1665,7 +1666,7 @@ function m7Beginner() {
               'An update forwarded on its own, hop by hop, to the satellite in contact', 'A message that already holds the sum of several satellites’ updates', 'Some satellite of a plane can reach the server most of the time'];
   var h = 'Reread sections 1 and 2.';
   quizSel('bmatch', [
-    { q: '<b>Inter-satellite link</b> (ISL)', opts: DEFS, a: 0, why: 'Here the links join neighbours in the same orbit.', hint: h },
+    { q: '<b>Inter-satellite link</b> (ISL)', opts: DEFS, a: 0, why: 'Here the links join neighbors in the same orbit.', hint: h },
     { q: '<b>Cluster</b>', opts: DEFS, a: 1, why: 'Matthiesen et al. treat each linked plane as one client cluster.', hint: h },
     { q: '<b>Sink</b> satellite', opts: DEFS, a: 2, why: 'It is chosen from the predicted passes.', hint: h },
     { q: '<b>Unicast relaying</b>', opts: DEFS, a: 3, why: 'Traffic grows with the square of the plane size.', hint: h },
@@ -1678,7 +1679,7 @@ function m7Beginner() {
     { q: 'The sink uploads one partial aggregate', opts: pos, a: 4, why: 'At its pass over the station.', hint: ho },
     { q: 'The satellite in view receives the global model', opts: pos, a: 0, why: 'Only one satellite of the plane needs a pass.', hint: ho },
     { q: 'Partial sums flow along the ring to the sink', opts: pos, a: 3, why: 'Each satellite adds its update and passes one message on.', hint: ho },
-    { q: 'The model spreads from neighbour to neighbour', opts: pos, a: 1, why: 'At most half the ring in hops.', hint: ho }
+    { q: 'The model spreads from neighbor to neighbor', opts: pos, a: 1, why: 'At most half the ring in hops.', hint: ho }
   ], function () { mark(1, 'order'); });
   var R = ['No links', 'Links, each update on its own', 'Links with partial sums'], hr = 'Compare sections 1 and 2.';
   quizSel('bclass', [
@@ -1746,7 +1747,7 @@ function m7Intermediate() {
       a: 0, why: 'A sum of partial sums is the same sum.', hint: 'See the box “Same average, different delivery” in section 5.' },
     { q: 'Relaying each update and summing on the way end rounds at the same times here. When could summing be slower?',
       opts: ['When the updates would reach the ground fastest through different satellites, since a sum has to wait for all of them at one sink', 'Never', 'When there are fewer satellites'],
-      a: 0, why: 'One sink means everyone waits for the slowest path to it.', hint: 'Compare how planRound picks satellites for the two methods.' },
+      a: 0, why: 'One sink means everyone waits for the slowest path to it.', hint: 'Compare how plan_round in the PyTorch code picks satellites for the two methods.' },
     { q: 'With the server on a higher satellite, links cut rounds from about 1.5 hours to about 15 minutes. What removes the time?',
       opts: ['A satellite of every plane is always in view, so no one waits for its own pass', 'The training gets faster', 'Fewer satellites take part'],
       a: 0, why: 'With near-persistent cluster connectivity, a round is spreading, training and gathering.', hint: 'Switch the server in section 3.' }
@@ -1776,7 +1777,7 @@ function m7Diff(d, rule) {
 function m7Notes(r, b) {
   var d = r.design, n = [];
   n.push('Speed: ' + (r.hoursLossMedian === null ? 'the loss reached 0.40 in only ' + r.reachedLoss + ' of 5 contact patterns' : 'the loss reached 0.40 after a median of ' + m7Hours(r.hoursLossMedian)) + ' (baseline: ' + m7Hours(b.hoursLossMedian) + ').');
-  n.push('Rounds: a median of ' + r.rounds + ' rounds in ' + d.hours + ' hours, typically ' + m7Hours(r.roundHours) + ' each.');
+  n.push(r.roundHours === null ? 'Rounds: no round finished in ' + d.hours + ' hours.' : 'Rounds: a median of ' + r.rounds + ' rounds in ' + d.hours + ' hours, typically ' + m7Hours(r.roundHours) + ' each.');
   n.push('Traffic: ' + Math.round(r.gsPerRound) + ' uploads to the server and ' + Math.round(r.islPerRound) + ' messages on the links per round.');
   if (d.server === 'gs') n.push('Server: one ground station sees each plane ' + d.wpd + ' times a day for ' + d.orb + ' orbit' + (d.orb > 1 ? 's' : '') + '; rounds wait for the plane whose window comes last.');
   else n.push('Server: on a higher satellite, every plane always has a satellite in view, so rounds are limited by spreading, training and gathering.');
@@ -1802,11 +1803,11 @@ function m7Studio() {
   initStudio({
     read: m7Read, baseline: M7BASE, baseName: 'Baseline (no links)', baseRule: 'direct',
     run: function (d, rule) { return rule.key === 'custom' ? m7RunDesign(d, 'agg', rule.fn) : m7RunDesign(d, rule.key); },
-    rules: { direct: { fn: 'direct', src: 'Built-in: planRound with method "direct" (see the JavaScript above).' }, relay: { fn: 'relay', src: 'Built-in: planRound with method "relay" (see the JavaScript above).' },
+    rules: { direct: { fn: 'direct', src: 'Built-in: plan_round with method "direct" (see the PyTorch file at the top of the page).' }, relay: { fn: 'relay', src: 'Built-in: plan_round with method "relay" (see the PyTorch file at the top of the page).' },
              agg: { fn: 'agg', src: soonestSink.toString() } },
     codeArgs: ['plane'], examples: M7EX, diff: m7Diff,
     columns: [{ h: 'Loss ≤ 0.40 after', f: function (r) { return m7Hours(r.hoursLossMedian); } }, { h: 'Rounds', f: function (r) { return String(r.rounds); } },
-              { h: 'Typical round', f: function (r) { return m7Hours(r.roundHours); } }, { h: 'Uploads per round', f: function (r) { return String(Math.round(r.gsPerRound)); } },
+              { h: 'Typical round', f: function (r) { return r.roundHours === null ? 'no round finished' : m7Hours(r.roundHours); } }, { h: 'Uploads per round', f: function (r) { return String(Math.round(r.gsPerRound)); } },
               { h: 'Link messages per round', f: function (r) { return String(Math.round(r.islPerRound)); } }],
     goals: {
       ground: { met: function (r) { return r.design.server === 'gs' && r.design.wpd <= 2 && r.design.tied && r.hoursLossMedian !== null && r.gsPerRound <= 4; },
@@ -1843,7 +1844,8 @@ initM7();
 
 (function(){
 function el(i){return document.getElementById(i)}
-function J(i){var e=el(i);if(!e)return null;try{return JSON.parse(e.textContent)}catch(x){return null}}
+function RAW(o){if(typeof o==='number')return isFinite(o)?o:String(o);if(Array.isArray(o)||(o&&o.buffer))return Array.prototype.map.call(o,RAW);if(o&&typeof o==='object'){var out={},k;for(k in o)out[k]=RAW(o[k]);return out}return o}
+function J(i){var e=el(i);if(!e)return null;if(e.__raw){try{return JSON.parse(JSON.stringify(RAW(e.__raw)))}catch(x){}}try{return JSON.parse(e.textContent)}catch(x){return null}}
 function LC(out,watch,fn){var o=el(out);if(!o)return;var last=null,pend=false;
 function run(){pend=false;var h=null;try{h=fn()}catch(x){h=null}if(h!=null&&h!==last){last=h;o.innerHTML=h}}
 function sch(){if(!pend){pend=true;setTimeout(run,0)}}
