@@ -169,212 +169,8 @@ body.dev .dv{display:block}
 <button type="button" data-go="3" aria-selected="false"><b>Advanced</b><span>Evaluate &amp; Create</span><i id="lvd3"></i></button>
 <button type="button" data-go="0" aria-selected="false"><b>All</b><span>Show every level</span></button>
 </div>
-<div class="devbar"><label><input type="checkbox" id="dev"> Developer view</label><span class="cap" style="margin:0">Shows the code that runs each visualization, a PyTorch version that gives the same results, and the live values.</span></div>
-<section class="box sec obj" data-lv="1">
-<h2>Beginner goals</h2>
-<p class="cap" style="margin:0">The three levels follow Bloom’s Taxonomy. Read sections 1 to 8, then do the short activities at the end of this level.</p>
-<ul>
-<li><span class="bl">Remember</span><b>Define</b> ground station, contact window, uplink, downlink and bent pipe, and <b>recall</b> the key numbers of a satellite link.</li>
-<li><span class="bl">Understand</span><b>Explain</b> why downloading every image does not work, and <b>classify</b> facts by the obstacle they belong to.</li>
-</ul>
-</section>
-<section class="box sec obj" data-lv="2">
-<h2>Intermediate goals</h2>
-<p class="cap" style="margin:0">Use the six labs, one per obstacle. Each guided experiment asks for a prediction first, then shows what happened.</p>
-<ul>
-<li><span class="bl">Apply</span><b>Calculate</b> daily downlink capacity and the time to receive a model, and <b>predict</b> what bits, blocks and passes change before you <b>use</b> the labs to test it.</li>
-<li><span class="bl">Analyze</span><b>Break down</b> each lab’s formula into its factors, and <b>work out</b> which factor limits the result.</li>
-</ul>
-</section>
-<section class="box sec obj" data-lv="3">
-<h2>Advanced goals</h2>
-<p class="cap" style="margin:0">Read what federated learning does not fix, then plan a whole federated mission for one satellite. The studio judges every plan against the same baseline and against downloading everything.</p>
-<ul>
-<li><span class="bl">Create</span><b>Design</b> a mission (model, precision, link, contacts, onboard compute and rounds), and <b>modify</b> in code how a round uses the passes.</li>
-<li><span class="bl">Evaluate</span><b>Judge</b> your missions on time, fit and traffic, <b>compare</b> them with downloading everything, and <b>defend</b> one with evidence.</li>
-</ul>
-</section>
-
-<nav class="nav" id="nav" aria-label="Module sections"></nav>
-
-<section class="box sec" id="gloss" data-lv="1">
-<h2>Words used on this page</h2>
-<div class="loop l3">
-<div><b>Ground station (GS)</b>An antenna on Earth that talks to satellites. In FL terms it hosts the server (the “parameter server”, PS).</div>
-<div><b>Pass / contact window</b>The stretch of time during which a satellite is in view of a GS and can send or receive. Outside it, nothing can be exchanged.</div>
-<div><b>Uplink and downlink</b>Uplink is ground to satellite. Downlink is satellite to ground. In FL wording “upload” means client to server, which for a satellite uses the downlink. This page uses the satellite terms.</div>
-</div>
-</section>
-
-<section class="box sec" id="s1" data-lv="1">
-<h2>1 Too much data: what an Earth-observation satellite collects</h2>
-<p class="cap" style="margin:0 0 8px">Earth-observation satellites image continuously. Constellations such as Planet now collect over 350 million km² of imagery per day, which is tens to hundreds of terabytes per day for the whole constellation. About 45% of LEO satellites in orbit are on Earth-observation missions, and most systems still use a “bent-pipe” design: the satellite relays raw data to the ground. Short contact windows and limited bandwidth can cause weeks- or even months-long delays in downloading daily terabytes of satellite data.</p>
-<div class="stats">
-<div><b>350 M km²</b><span>imaged per day, Planet</span></div>
-<div><b>10s–100s TB</b><span>per day, whole constellation</span></div>
-<div><b>~45%</b><span>of LEO satellites are Earth observation</span></div>
-<div><b>weeks–months</b><span>to download daily terabytes</span></div>
-</div>
-<h3 class="sub">Three ways to use what the satellite sees</h3>
-<div class="trio">
-<div class="fig"><svg id="a1" viewBox="0 0 240 150" role="img" aria-label="Bent pipe: all raw images are sent to the ground station"></svg><p class="cap"><b>Download everything (“bent pipe”).</b> Every image goes down first and training happens on the ground. This architecture hits a downlink bottleneck.</p></div>
-<div class="fig"><svg id="a2" viewBox="0 0 240 150" role="img" aria-label="Onboard inference: the satellite sends results or compressed images"></svg><p class="cap"><b>Process on board, send less (inference).</b> The satellite runs a model and sends answers or compressed images. Nothing here improves a shared model.</p></div>
-<div class="fig"><svg id="a3" viewBox="0 0 240 150" role="img" aria-label="Federated learning: the model goes up to the satellite and the update comes down"></svg><p class="cap"><b>Federated learning.</b> The global model goes up to the satellite, it trains on its own images, and only the update comes back down.</p></div>
-</div>
-<p class="cap" style="margin-top:6px">Arrow thickness shows roughly how much travels.</p>
-<p class="cap est" style="margin:2px 0 8px;font-style:italic">Not exact: shown to illustrate a trend.</p>
-</section>
-
-<section class="box sec" id="s2" data-lv="1">
-<h2>2 Too little contact: a satellite is mostly out of reach</h2>
-<p class="cap" style="margin:0 0 8px">A LEO satellite moves at about 7.6 km/s, so it is only in view of any one ground station briefly. Each satellite averages 12 contact opportunities a day, each under 6 minutes, so data transfer is unavailable for over 96% of the orbital period. A second view: contact lasts about 4 minutes of a 95-minute orbit. A typical ground-station contact is a few minutes.</p>
-<div class="stats">
-<div><b>~7.6 km/s</b><span>speed of a LEO satellite</span></div>
-<div><b>~12</b><span>contacts a day with one station</span></div>
-<div><b>under 6 min</b><span>each contact</span></div>
-<div><b>over 96%</b><span>of the orbit out of contact</span></div>
-</div>
-
-</section>
-
-<section class="box sec" id="s3" data-lv="1">
-<h2>3 A poor link: slow, lopsided, and lossy in bursts</h2>
-<p class="cap" style="margin:0 0 8px">Even during a pass the link is not a clean pipe. These are measured figures for real satellite links.</p>
-<svg id="asym" style="max-width:560px;margin:0 auto" viewBox="0 0 360 172" role="img" aria-label="Downlink is thick and has low loss; uplink is thin and has higher loss"></svg>
-<p class="cap" style="margin:4px 0 10px">Arrow thickness is drawn in proportion to the rates (111.01 : 12.43). The jagged marks on the uplink stand for the bursts in the table below.</p>
-<div class="scroll"><table class="wrap">
-<tr><th>Property</th><th>Value</th><th>Note</th></tr>
-<tr><td>Downlink vs uplink rate</td><td>111.01 vs 12.43 Mbps (8.93×)</td><td>Starlink ground-station measurements. Another measurement study uses 15 Mbps for the uplink.</td></tr>
-<tr><td>Packet loss, uplink vs downlink</td><td>1.24% vs 0.24% (5.2×)</td><td>Average in non-congested conditions. Uplink here means ground to satellite, the direction that carries the global model.</td></tr>
-<tr><td>Bursts</td><td>Loss jumps to 3–15% every 3–5 s; one episode can lose over 100 packets in a row</td><td>From measurement studies.</td></tr>
-<tr><td>Heavy tail</td><td>About 12% of samples above 5% loss, 6% above 10%, rare peaks of 50%. A ground station reconnects about 4 times a minute.</td><td>From measurement studies.</td></tr>
-</table></div>
-<p class="cap" style="margin-top:10px"><b>Lopsided the other way from phones.</b> In phone FL the slow side is the client’s upload, often 1 MB/s or less (McMahan et al., 2017), so early work on shrinking messages compressed what clients send back (Konečný et al., 2016). Here the slow, lossy direction is the uplink, which carries the global model <em>to</em> the satellite, so shrinking what the server sends matters at least as much. Lossy compression of the server’s model, plus Federated Dropout, where each client trains a smaller part of the model, combined with compression of what clients send back, has cut server-to-client traffic by up to 14 times and upload traffic by up to 28 times without degrading the final model (Caldas et al., 2018).</p>
-</section>
-
-<section class="box sec" id="s4" data-lv="1">
-<h2>4 Send the model, not the data</h2>
-<p class="cap" style="margin:0 0 8px">Federated learning sends model weights instead of images. That helps only if the weights are small compared with the data, and if they fit through the link during a contact. Lab 4, in the Intermediate level, checks both.</p>
-<p class="cap">The labs use three models: MobileNetV3 Large (22 MB), EfficientNetB3 (48 MB) and ResNet50 (98 MB). Each is tiny next to the terabytes a constellation collects every day, but each still has to cross the slow uplink during short contacts, so small is not automatically fast enough.</p>
-
-</section>
-
-<section class="box sec" id="s5" data-lv="1">
-<h2>5 A constellation is not one satellite</h2>
-<p class="cap" style="margin:0 0 8px">Satellite FL differs from phones in two ways. A constellation is owned and run by one operator and contacts follow orbital mechanics, so client availability is predictable instead of random. And there are orders of magnitude fewer clients, so each carries more of the data; it is prudent to include as many satellites as possible in each round rather than sampling a few. Constellations fall into three connectivity classes:</p>
-<div class="trio" style="margin-bottom:8px">
-<div class="fig"><svg id="k1" viewBox="0 0 240 150" role="img" aria-label="Sporadic direct: satellites on separate orbits, one connected to the ground station at a time"></svg><p class="cap"><b>Sporadic direct.</b> Each satellite is alone on its orbit. Only the one currently passing over the station can talk to it.</p></div>
-<div class="fig"><svg id="k2" viewBox="0 0 240 150" role="img" aria-label="Near-persistent: satellites in one orbit linked to each other, one linked to the ground station"></svg><p class="cap"><b>Near-persistent.</b> Satellites in one orbit are linked to their neighbours, so whichever member is over the station can carry the whole cluster’s updates.</p></div>
-<div class="fig"><svg id="k3" viewBox="0 0 240 150" role="img" aria-label="Multi-hop: two clusters linked together, the route to the ground station passes through both"></svg><p class="cap"><b>Multi-hop.</b> Clusters are linked to each other too, so an update can hop from a cluster that never sees the station to one that does.</p></div>
-</div>
-<p class="cap" style="margin:0 0 8px">Solid lines are working links, dashed are unavailable at this moment.</p>
-<p class="cap est" style="margin:2px 0 8px;font-style:italic">Not exact: shown to illustrate a trend.</p>
-<div class="loop l3">
-<div><b>Sporadic direct</b>Long offline gaps between short contacts with the server. Typical when satellites have no inter-satellite links or a single ground station runs the learning.</div>
-<div><b>Near-persistent direct</b>Satellites in a cluster share data over links between neighbours in the same orbit, so some member is usually in contact.</div>
-<div><b>Multi-hop</b>Clusters also reach each other over inter-cluster links, so updates can be relayed through several satellites and clusters.</div>
-</div>
-<p class="cap" style="margin-top:10px">An example: with FedAvg, a single ground station and one satellite per orbit, the first global iteration takes over nine hours, because of one slow satellite (C4 in the example). Each client gets the model on its first contact, trains, returns the update on its second, and the server waits for everyone. Asynchronous methods avoid the wait by updating whenever an update arrives, at the price of staleness (Module 5).</p>
-</section>
-
-<section class="box sec" id="s6" data-lv="1">
-<h2>6 A satellite is not a data center</h2>
-<p class="cap" style="margin:0 0 8px">FL training is often about 10 times more compute-intensive than inference, which makes it impractical for resource-constrained satellites. One example is Planet’s onboard NVIDIA Jetson, which has about one-tenth the GPU cores of an RTX 3090. Satellites also have a limited energy supply that depends on sunlight and eclipse. Orbital data-center projects are a different design from the Earth-observation satellites studied here, so this module does not cover them.</p>
-</section>
-
-<section class="box sec" id="s7" data-lv="1">
-<h2>7 Who owns the data</h2>
-<p class="cap" style="margin:0 0 8px">The centralized approach has two bottlenecks. The first is the constrained link (sections 1 to 3). The second is that satellites often keep their data locally because of commercial competition and data-ownership concerns. FL fits this: each owner trains on its own images and shares only model updates. Infringed data ownership is also one of the costs of collecting everything in one place. Two cautions:</p>
-<ul class="cap" style="margin:4px 0 0;padding-left:20px">
-<li>A single constellation is usually owned by one operator, so within one constellation the ownership argument is weaker and the bandwidth argument carries more of the weight. Ownership matters most when several operators want one shared model.</li>
-<li>Keeping data local is not the same as keeping it private. Module 1 section 7 covers what updates can still leak and how differential privacy limits it.</li>
-</ul>
-</section>
-
-<section class="box sec" id="s8" data-lv="1">
-<h2>8 The main points side by side</h2>
-<p class="cap" style="margin:0 0 8px">Three obstacles (data volume, contact, link), the comparison that favours sending the model, and the compute limit. Each row says what it means for training a shared model.</p>
-<div class="scroll"><table class="wrap">
-<tr><th>Topic</th><th>What it means for training</th></tr>
-<tr><td><b>Too much data</b></td><td>Only 5% of a day’s data can be sent, so the backlog grows every day (section 1).</td></tr>
-<tr><td><b>Too little contact</b></td><td>A satellite can exchange anything only in a few short windows (section 2).</td></tr>
-<tr><td><b>A poor link</b></td><td>Sending the model to the satellite uses the slow, lossy direction (section 3).</td></tr>
-<tr><td><b>Model versus data</b></td><td>FL moves far fewer bytes than downloading, but a 22 MB model needs 11.7 s at 15 Mbps, longer than a 10 s window (section 4).</td></tr>
-<tr><td><b>Weak onboard compute</b></td><td>Local training takes about 10 times as long as on the ground (section 6).</td></tr>
-</table></div>
-<p class="cap est" style="margin:2px 0 8px;font-style:italic">Not exact: shown to illustrate a trend.</p>
-</section>
-
-
-<section class="box sec nw" id="bact" data-lv="1">
-<h2>Recall and explain: check the Beginner level</h2>
-<p class="cap" style="margin:0">Four short activities on sections 1 to 8. Nothing is graded or saved.</p>
-<div class="act"><h3><span class="bl">Remember</span>Match each term to its meaning</h3><div id="bmatch"></div></div>
-<div class="act"><h3><span class="bl">Remember</span>Recall the key numbers</h3><div id="bnums"></div></div>
-<div class="act"><h3><span class="bl">Understand</span>Which obstacle does each fact belong to?</h3><div id="bclass"></div></div>
-<div class="act"><h3><span class="bl">Understand</span>Explain it in your own words</h3><label for="bown" style="font-size:14px">A classmate asks: “Why not just download every image and train on the ground?” Write two or three sentences, then compare.</label>
-<textarea id="bown" placeholder="Type your explanation here"></textarea>
-<div class="ctl"><button type="button" id="bshow">Compare with a model answer</button></div>
-<div id="bmodel" hidden>
-<p style="font-size:14px;margin:10px 0 4px"><b>A model answer.</b> An Earth-observation satellite collects far more data than it can send. It is in contact with a ground station only about 12 times a day for a few minutes each, so it can downlink roughly 50 GB a day against about a terabyte collected, and the backlog grows every day. Federated learning sends the model instead, tens of megabytes, which fits the link far better. It does not remove every obstacle: the model still has to cross the slow uplink in short windows, and the satellite has to train with limited compute.</p>
-<p class="cap" style="margin:0">Check your version against it:</p>
-<div class="inl" style="flex-direction:column;align-items:flex-start">
-<label><input type="checkbox"> I said the satellite collects more than it can send, so a backlog builds up.</label>
-<label><input type="checkbox"> I said why: few, short contacts and a limited link.</label>
-<label><input type="checkbox"> I said what federated learning sends instead (the model) and named one obstacle that remains.</label>
-</div>
-</div>
-</div>
-</section>
-<p class="go" data-lv="1"><button type="button" class="p" data-go="2" data-jump>Continue to Intermediate: Apply &amp; Analyze →</button></p>
-
-<section class="box sec" id="lab1" data-lv="2">
-<h2>Lab 1 · Volume: time to send one day of imagery</h2>
-<p class="cap" style="margin-top:12px">The contact assumptions are fixed and shown below. You choose how much the satellite collects and how long it keeps running.</p>
-<div class="two">
-<div>
-<div class="sl v"><label for="d1">Data per day D</label><input id="d1" type="range" min="0.05" max="5" step="0.05" value="1"><output id="d1o"></output></div>
-<div class="sl v"><label for="n1">Days running N</label><input id="n1" type="range" min="1" max="90" value="30"><output id="n1o"></output></div>
-<table class="wrap" style="margin-top:12px">
-<tr><th>Fixed assumption</th><th>Value</th></tr>
-<tr><td>Passes per day P₀</td><td>12</td></tr>
-<tr><td>Minutes per pass T₀</td><td>5</td></tr>
-<tr><td>Downlink rate R₀</td><td>111.01 Mbps</td></tr>
-</table>
-</div>
-<div>
-<div class="stats">
-<div><b id="c1">–</b><span>can be downlinked per day</span></div>
-<div><b id="s1s">–</b><span>of one day’s data fits</span></div>
-</div>
-<div class="bar"><i id="b1" style="background:var(--c1)"></i></div>
-<div class="stats" style="margin-top:12px">
-<div><b id="t1">–</b><span>to send one day of data</span></div>
-<div><b id="bk1">–</b><span>unsent after N days</span></div>
-</div>
-<div class="lc" id="lcbox-m2l1">
-<p><span class="lk">Try</span>Drag <b>Data per day D</b> down to 0.05 TB and up to 5 TB, then lengthen <b>Days running N</b>.</p>
-<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="v1"></span></p>
-<p><span class="lk">Takeaway</span>A satellite collects far more than its passes can send. About 50 GB a day fits through 12 five-minute passes, so anything above that piles up, and the backlog grows for as long as the satellite keeps collecting. That is the first argument for training where the data is.</p>
-</div>
-
-</div>
-</div>
-<div class="f">capacity per day  C = P₀ × T₀ × 60 s × R₀ ÷ 8 ÷ 1000   (GB)
-days to send one day  = D × 1000 ÷ C
-unsent after N days   = N × (D × 1000 − C) ÷ 1000   (TB, if D × 1000 &gt; C)</div>
-<p class="key"><b>Symbols.</b> D: terabytes collected per satellite per day (your choice). N: days the satellite keeps collecting without the backlog being cleared. P₀, T₀, R₀: passes per day, minutes per pass, and downlink rate in megabits per second. The ÷ 8 turns bits into bytes.</p>
-<p class="cap"><b>Reading the numbers.</b> Capacity (about 50 GB per day) is 12 × 5 × 60 = 3,600 s of contact, times 111.01 Mbps, divided by 8. The 5 minutes per pass sits between the reported “under 6” and “about 4”. The data volume D is your choice. Real systems report “daily terabytes” without saying for how many satellites; the default of 1 TB is the smallest value that matches delays of weeks or months: at 1 TB the lab gives 20 days. The downlink rate was measured on a communications network, and an Earth-observation downlink can differ.</p>
-<p class="cap est" style="margin:2px 0 8px;font-style:italic">Not exact: shown to illustrate a trend.</p>
-<div class="dv"><b>Developer view</b> <span class="cap">Daily downlink capacity and the backlog it leaves.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def downlink_gb(passes, minutes, mbps):
-    """Gigabytes one satellite can downlink per day."""
-    return passes * minutes * 60 * mbps / 8 / 1000
-
-def volume_backlog(D, N, passes=12, minutes=5, mbps=111.01):
-    """D terabytes collected per day for N days, against what the contacts can carry."""
-    cap = downlink_gb(passes, minutes, mbps)
-    gen = D * 1000
-    return {"cap_gb": cap, "share": min(1, cap / gen), "days": gen / cap, "backlog_tb": max(0, N * (gen - cap) / 1000)}</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-lab1-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab1-state"></pre></details><details><summary>Complete PyTorch file for this module: save it as module2_pytorch.py and run it</summary><pre>"""Module 2 (why not download all the satellite data) in PyTorch: the same calculations and the same
+<div class="devbar"><label><input type="checkbox" id="dev"> Developer view</label><span class="cap" style="margin:0">Shows PyTorch code that gives the same results as each visualization, and the live values.</span></div>
+<div class="dv"><b>Developer view</b> <span class="cap">The whole module as one PyTorch file. Running it prints the same numbers as the visualizations on this page.</span><details><summary>Complete PyTorch file for this module: save it as module2_pytorch.py and run it</summary><pre>"""Module 2 (why not download all the satellite data) in PyTorch: the same calculations and the same
 random draws as the labs on the Module 2 page.
 
 Run it with:  python module2_pytorch.py
@@ -571,6 +367,211 @@ if __name__ == "__main__":
     r = mission_plan(base)
     print("Studio baseline: %d passes a round, %.1f h a round, %.1f days for 50 rounds" % (r["passes"], r["round_hours"], r["days"]))
 </pre></details></div>
+<section class="box sec obj" data-lv="1">
+<h2>Beginner goals</h2>
+<p class="cap" style="margin:0">The three levels follow Bloom’s Taxonomy. Read sections 1 to 8, then do the short activities at the end of this level.</p>
+<ul>
+<li><span class="bl">Remember</span><b>Define</b> ground station, contact window, uplink, downlink and bent pipe, and <b>recall</b> the key numbers of a satellite link.</li>
+<li><span class="bl">Understand</span><b>Explain</b> why downloading every image does not work, and <b>classify</b> facts by the obstacle they belong to.</li>
+</ul>
+</section>
+<section class="box sec obj" data-lv="2">
+<h2>Intermediate goals</h2>
+<p class="cap" style="margin:0">Use the six labs, one per obstacle. Each guided experiment asks for a prediction first, then shows what happened.</p>
+<ul>
+<li><span class="bl">Apply</span><b>Calculate</b> daily downlink capacity and the time to receive a model, and <b>predict</b> what bits, blocks and passes change before you <b>use</b> the labs to test it.</li>
+<li><span class="bl">Analyze</span><b>Break down</b> each lab’s formula into its factors, and <b>work out</b> which factor limits the result.</li>
+</ul>
+</section>
+<section class="box sec obj" data-lv="3">
+<h2>Advanced goals</h2>
+<p class="cap" style="margin:0">Read what federated learning does not fix, then plan a whole federated mission for one satellite. The studio judges every plan against the same baseline and against downloading everything.</p>
+<ul>
+<li><span class="bl">Create</span><b>Design</b> a mission (model, precision, link, contacts, onboard compute and rounds), and <b>modify</b> in code how a round uses the passes.</li>
+<li><span class="bl">Evaluate</span><b>Judge</b> your missions on time, fit and traffic, <b>compare</b> them with downloading everything, and <b>defend</b> one with evidence.</li>
+</ul>
+</section>
+
+<nav class="nav" id="nav" aria-label="Module sections"></nav>
+
+<section class="box sec" id="gloss" data-lv="1">
+<h2>Words used on this page</h2>
+<div class="loop l3">
+<div><b>Ground station (GS)</b>An antenna on Earth that talks to satellites. In FL terms it hosts the server (the “parameter server”, PS).</div>
+<div><b>Pass / contact window</b>The stretch of time during which a satellite is in view of a GS and can send or receive. Outside it, nothing can be exchanged.</div>
+<div><b>Uplink and downlink</b>Uplink is ground to satellite. Downlink is satellite to ground. In FL wording “upload” means client to server, which for a satellite uses the downlink. This page uses the satellite terms.</div>
+</div>
+</section>
+
+<section class="box sec" id="s1" data-lv="1">
+<h2>1 Too much data: what an Earth-observation satellite collects</h2>
+<p class="cap" style="margin:0 0 8px">Earth-observation satellites image continuously. Constellations such as Planet now collect over 350 million km² of imagery per day, which is tens to hundreds of terabytes per day for the whole constellation. About 45% of LEO satellites in orbit are on Earth-observation missions, and most systems still use a “bent-pipe” design: the satellite relays raw data to the ground. Short contact windows and limited bandwidth can cause weeks- or even months-long delays in downloading daily terabytes of satellite data.</p>
+<div class="stats">
+<div><b>350 M km²</b><span>imaged per day, Planet</span></div>
+<div><b>10s–100s TB</b><span>per day, whole constellation</span></div>
+<div><b>~45%</b><span>of LEO satellites are Earth observation</span></div>
+<div><b>weeks–months</b><span>to download daily terabytes</span></div>
+</div>
+<h3 class="sub">Three ways to use what the satellite sees</h3>
+<div class="trio">
+<div class="fig"><svg id="a1" viewBox="0 0 240 150" role="img" aria-label="Bent pipe: all raw images are sent to the ground station"></svg><p class="cap"><b>Download everything (“bent pipe”).</b> Every image goes down first and training happens on the ground. This architecture hits a downlink bottleneck.</p></div>
+<div class="fig"><svg id="a2" viewBox="0 0 240 150" role="img" aria-label="Onboard inference: the satellite sends results or compressed images"></svg><p class="cap"><b>Process on board, send less (inference).</b> The satellite runs a model and sends answers or compressed images. Nothing here improves a shared model.</p></div>
+<div class="fig"><svg id="a3" viewBox="0 0 240 150" role="img" aria-label="Federated learning: the model goes up to the satellite and the update comes down"></svg><p class="cap"><b>Federated learning.</b> The global model goes up to the satellite, it trains on its own images, and only the update comes back down.</p></div>
+</div>
+<p class="cap" style="margin-top:6px">Arrow thickness shows roughly how much travels.</p>
+<p class="cap est" style="margin:2px 0 8px;font-style:italic">Not exact: shown to illustrate a trend.</p>
+</section>
+
+<section class="box sec" id="s2" data-lv="1">
+<h2>2 Too little contact: a satellite is mostly out of reach</h2>
+<p class="cap" style="margin:0 0 8px">A LEO satellite moves at about 7.6 km/s, so it is only in view of any one ground station briefly. Each satellite averages 12 contact opportunities a day, each under 6 minutes, so data transfer is unavailable for over 96% of the orbital period. A second view: contact lasts about 4 minutes of a 95-minute orbit. A typical ground-station contact is a few minutes.</p>
+<div class="stats">
+<div><b>~7.6 km/s</b><span>speed of a LEO satellite</span></div>
+<div><b>~12</b><span>contacts a day with one station</span></div>
+<div><b>under 6 min</b><span>each contact</span></div>
+<div><b>over 96%</b><span>of the orbit out of contact</span></div>
+</div>
+
+</section>
+
+<section class="box sec" id="s3" data-lv="1">
+<h2>3 A poor link: slow, lopsided, and lossy in bursts</h2>
+<p class="cap" style="margin:0 0 8px">Even during a pass the link is not a clean pipe. These are measured figures for real satellite links.</p>
+<svg id="asym" style="max-width:560px;margin:0 auto" viewBox="0 0 360 172" role="img" aria-label="Downlink is thick and has low loss; uplink is thin and has higher loss"></svg>
+<p class="cap" style="margin:4px 0 10px">Arrow thickness is drawn in proportion to the rates (111.01 : 12.43). The jagged marks on the uplink stand for the bursts in the table below.</p>
+<div class="scroll"><table class="wrap">
+<tr><th>Property</th><th>Value</th><th>Note</th></tr>
+<tr><td>Downlink vs uplink rate</td><td>111.01 vs 12.43 Mbps (8.93×)</td><td>Starlink ground-station measurements. Another measurement study uses 15 Mbps for the uplink.</td></tr>
+<tr><td>Packet loss, uplink vs downlink</td><td>1.24% vs 0.24% (5.2×)</td><td>Average in non-congested conditions. Uplink here means ground to satellite, the direction that carries the global model.</td></tr>
+<tr><td>Bursts</td><td>Loss jumps to 3–15% every 3–5 s; one episode can lose over 100 packets in a row</td><td>From measurement studies.</td></tr>
+<tr><td>Heavy tail</td><td>About 12% of samples above 5% loss, 6% above 10%, rare peaks of 50%. A ground station reconnects about 4 times a minute.</td><td>From measurement studies.</td></tr>
+</table></div>
+<p class="cap" style="margin-top:10px"><b>Lopsided the other way from phones.</b> In phone FL the slow side is the client’s upload, often 1 MB/s or less (McMahan et al., 2017), so early work on shrinking messages compressed what clients send back (Konečný et al., 2016). Here the slow, lossy direction is the uplink, which carries the global model <em>to</em> the satellite, so shrinking what the server sends matters at least as much. Lossy compression of the server’s model, plus Federated Dropout, where each client trains a smaller part of the model, combined with compression of what clients send back, has cut server-to-client traffic by up to 14 times and upload traffic by up to 28 times without degrading the final model (Caldas et al., 2018).</p>
+</section>
+
+<section class="box sec" id="s4" data-lv="1">
+<h2>4 Send the model, not the data</h2>
+<p class="cap" style="margin:0 0 8px">Federated learning sends model weights instead of images. That helps only if the weights are small compared with the data, and if they fit through the link during a contact. Lab 4, in the Intermediate level, checks both.</p>
+<p class="cap">The labs use three models: MobileNetV3 Large (22 MB), EfficientNetB3 (48 MB) and ResNet50 (98 MB). Each is tiny next to the terabytes a constellation collects every day, but each still has to cross the slow uplink during short contacts, so small is not automatically fast enough.</p>
+
+</section>
+
+<section class="box sec" id="s5" data-lv="1">
+<h2>5 A constellation is not one satellite</h2>
+<p class="cap" style="margin:0 0 8px">Satellite FL differs from phones in two ways. A constellation is owned and run by one operator and contacts follow orbital mechanics, so client availability is predictable instead of random. And there are orders of magnitude fewer clients, so each carries more of the data; it is prudent to include as many satellites as possible in each round rather than sampling a few. Constellations fall into three connectivity classes:</p>
+<div class="trio" style="margin-bottom:8px">
+<div class="fig"><svg id="k1" viewBox="0 0 240 150" role="img" aria-label="Sporadic direct: satellites on separate orbits, one connected to the ground station at a time"></svg><p class="cap"><b>Sporadic direct.</b> Each satellite is alone on its orbit. Only the one currently passing over the station can talk to it.</p></div>
+<div class="fig"><svg id="k2" viewBox="0 0 240 150" role="img" aria-label="Near-persistent: satellites in one orbit linked to each other, one linked to the ground station"></svg><p class="cap"><b>Near-persistent.</b> Satellites in one orbit are linked to their neighbors, so whichever member is over the station can carry the whole cluster’s updates.</p></div>
+<div class="fig"><svg id="k3" viewBox="0 0 240 150" role="img" aria-label="Multi-hop: two clusters linked together, the route to the ground station passes through both"></svg><p class="cap"><b>Multi-hop.</b> Clusters are linked to each other too, so an update can hop from a cluster that never sees the station to one that does.</p></div>
+</div>
+<p class="cap" style="margin:0 0 8px">Solid lines are working links, dashed are unavailable at this moment.</p>
+<p class="cap est" style="margin:2px 0 8px;font-style:italic">Not exact: shown to illustrate a trend.</p>
+<div class="loop l3">
+<div><b>Sporadic direct</b>Long offline gaps between short contacts with the server. Typical when satellites have no inter-satellite links or a single ground station runs the learning.</div>
+<div><b>Near-persistent direct</b>Satellites in a cluster share data over links between neighbors in the same orbit, so some member is usually in contact.</div>
+<div><b>Multi-hop</b>Clusters also reach each other over inter-cluster links, so updates can be relayed through several satellites and clusters.</div>
+</div>
+<p class="cap" style="margin-top:10px">An example: with FedAvg, a single ground station and one satellite per orbit, the first global iteration takes over nine hours, because of one slow satellite (C4 in the example). Each client gets the model on its first contact, trains, returns the update on its second, and the server waits for everyone. Asynchronous methods avoid the wait by updating whenever an update arrives, at the price of staleness (Module 5).</p>
+</section>
+
+<section class="box sec" id="s6" data-lv="1">
+<h2>6 A satellite is not a data center</h2>
+<p class="cap" style="margin:0 0 8px">FL training is often about 10 times more compute-intensive than inference, which makes it impractical for resource-constrained satellites. One example is Planet’s onboard NVIDIA Jetson, which has about one-tenth the GPU cores of an RTX 3090. Satellites also have a limited energy supply that depends on sunlight and eclipse. Orbital data-center projects are a different design from the Earth-observation satellites studied here, so this module does not cover them.</p>
+</section>
+
+<section class="box sec" id="s7" data-lv="1">
+<h2>7 Who owns the data</h2>
+<p class="cap" style="margin:0 0 8px">The centralized approach has two bottlenecks. The first is the constrained link (sections 1 to 3). The second is that satellites often keep their data locally because of commercial competition and data-ownership concerns. FL fits this: each owner trains on its own images and shares only model updates. Infringed data ownership is also one of the costs of collecting everything in one place. Two cautions:</p>
+<ul class="cap" style="margin:4px 0 0;padding-left:20px">
+<li>A single constellation is usually owned by one operator, so within one constellation the ownership argument is weaker and the bandwidth argument carries more of the weight. Ownership matters most when several operators want one shared model.</li>
+<li>Keeping data local is not the same as keeping it private. Module 1 section 7 covers what updates can still leak and how differential privacy limits it.</li>
+</ul>
+</section>
+
+<section class="box sec" id="s8" data-lv="1">
+<h2>8 The main points side by side</h2>
+<p class="cap" style="margin:0 0 8px">Three obstacles (data volume, contact, link), the comparison that favors sending the model, and the compute limit. Each row says what it means for training a shared model.</p>
+<div class="scroll"><table class="wrap">
+<tr><th>Topic</th><th>What it means for training</th></tr>
+<tr><td><b>Too much data</b></td><td>In Lab 1’s example (1 TB collected a day), only about 5% of a day’s data can be sent, so the backlog grows every day (section 1, Lab 1).</td></tr>
+<tr><td><b>Too little contact</b></td><td>A satellite can exchange anything only in a few short windows (section 2).</td></tr>
+<tr><td><b>A poor link</b></td><td>Sending the model to the satellite uses the slow, lossy direction (section 3).</td></tr>
+<tr><td><b>Model versus data</b></td><td>FL moves far fewer bytes than downloading, but a 22 MB model needs 11.7 s at 15 Mbps, longer than a 10 s window (section 4, Lab 4).</td></tr>
+<tr><td><b>Weak onboard compute</b></td><td>With about a tenth of the GPU cores, local training takes roughly 10 times as long as on a ground GPU (section 6, Lab 6).</td></tr>
+</table></div>
+<p class="cap est" style="margin:2px 0 8px;font-style:italic">Not exact: shown to illustrate a trend.</p>
+</section>
+
+
+<section class="box sec nw" id="bact" data-lv="1">
+<h2>Recall and explain: check the Beginner level</h2>
+<p class="cap" style="margin:0">Four short activities on sections 1 to 8. Nothing is graded or saved.</p>
+<div class="act"><h3><span class="bl">Remember</span>Match each term to its meaning</h3><div id="bmatch"></div></div>
+<div class="act"><h3><span class="bl">Remember</span>Recall the key numbers</h3><div id="bnums"></div></div>
+<div class="act"><h3><span class="bl">Understand</span>Which obstacle does each fact belong to?</h3><div id="bclass"></div></div>
+<div class="act"><h3><span class="bl">Understand</span>Explain it in your own words</h3><label for="bown" style="font-size:14px">A classmate asks: “Why not just download every image and train on the ground?” Write two or three sentences, then compare.</label>
+<textarea id="bown" placeholder="Type your explanation here"></textarea>
+<div class="ctl"><button type="button" id="bshow">Compare with a model answer</button></div>
+<div id="bmodel" hidden>
+<p style="font-size:14px;margin:10px 0 4px"><b>A model answer.</b> An Earth-observation satellite collects far more data than it can send. It is in contact with a ground station only about 12 times a day for a few minutes each, so in this module’s example it can downlink roughly 50 GB a day against about a terabyte collected, and the backlog grows every day. Federated learning sends the model instead, tens of megabytes, which fits the link far better. It does not remove every obstacle: the model still has to cross the slow uplink in short windows, and the satellite has to train with limited compute.</p>
+<p class="cap" style="margin:0">Check your version against it:</p>
+<div class="inl" style="flex-direction:column;align-items:flex-start">
+<label><input type="checkbox"> I said the satellite collects more than it can send, so a backlog builds up.</label>
+<label><input type="checkbox"> I said why: few, short contacts and a limited link.</label>
+<label><input type="checkbox"> I said what federated learning sends instead (the model) and named one obstacle that remains.</label>
+</div>
+</div>
+</div>
+</section>
+<p class="go" data-lv="1"><button type="button" class="p" data-go="2" data-jump>Continue to Intermediate: Apply &amp; Analyze →</button></p>
+
+<section class="box sec" id="lab1" data-lv="2">
+<h2>Lab 1 · Volume: time to send one day of imagery</h2>
+<p class="cap" style="margin-top:12px">The contact assumptions are fixed and shown below. You choose how much the satellite collects and how long it keeps running.</p>
+<div class="two">
+<div>
+<div class="sl v"><label for="d1">Data per day D</label><input id="d1" type="range" min="0.05" max="5" step="0.05" value="1"><output id="d1o"></output></div>
+<div class="sl v"><label for="n1">Days running N</label><input id="n1" type="range" min="1" max="90" value="30"><output id="n1o"></output></div>
+<table class="wrap" style="margin-top:12px">
+<tr><th>Fixed assumption</th><th>Value</th></tr>
+<tr><td>Passes per day P₀</td><td>12</td></tr>
+<tr><td>Minutes per pass T₀</td><td>5</td></tr>
+<tr><td>Downlink rate R₀</td><td>111.01 Mbps</td></tr>
+</table>
+</div>
+<div>
+<div class="stats">
+<div><b id="c1">–</b><span>can be downlinked per day</span></div>
+<div><b id="s1s">–</b><span>of one day’s data fits</span></div>
+</div>
+<div class="bar"><i id="b1" style="background:var(--c1)"></i></div>
+<div class="stats" style="margin-top:12px">
+<div><b id="t1">–</b><span>to send one day of data</span></div>
+<div><b id="bk1">–</b><span>unsent after N days</span></div>
+</div>
+<div class="lc" id="lcbox-m2l1">
+<p><span class="lk">Try</span>Drag <b>Data per day D</b> down to 0.05 TB and up to 5 TB, then lengthen <b>Days running N</b>.</p>
+<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="v1"></span></p>
+<p><span class="lk">Takeaway</span>A satellite collects far more than its passes can send. About 50 GB a day fits through 12 five-minute passes, so anything above that piles up, and the backlog grows for as long as the satellite keeps collecting. That is the first argument for training where the data is.</p>
+</div>
+
+</div>
+</div>
+<div class="f">capacity per day  C = P₀ × T₀ × 60 s × R₀ ÷ 8 ÷ 1000   (GB)
+days to send one day  = D × 1000 ÷ C
+unsent after N days   = N × (D × 1000 − C) ÷ 1000   (TB, if D × 1000 &gt; C)</div>
+<p class="key"><b>Symbols.</b> D: terabytes collected per satellite per day (your choice). N: days the satellite keeps collecting without the backlog being cleared. P₀, T₀, R₀: passes per day, minutes per pass, and downlink rate in megabits per second. The ÷ 8 turns bits into bytes.</p>
+<p class="cap"><b>Reading the numbers.</b> Capacity (about 50 GB per day) is 12 × 5 × 60 = 3,600 s of contact, times 111.01 Mbps, divided by 8. The 5 minutes per pass sits between the reported “under 6” and “about 4”. The data volume D is your choice. Real systems report “daily terabytes” without saying for how many satellites; the default of 1 TB is the smallest value that matches delays of weeks or months: at 1 TB the lab gives 20 days. The downlink rate was measured on a communications network, and an Earth-observation downlink can differ.</p>
+<p class="cap est" style="margin:2px 0 8px;font-style:italic">Not exact: shown to illustrate a trend.</p>
+<div class="dv"><b>Developer view</b> <span class="cap">Daily downlink capacity and the backlog it leaves.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def downlink_gb(passes, minutes, mbps):
+    """Gigabytes one satellite can downlink per day."""
+    return passes * minutes * 60 * mbps / 8 / 1000
+
+def volume_backlog(D, N, passes=12, minutes=5, mbps=111.01):
+    """D terabytes collected per day for N days, against what the contacts can carry."""
+    cap = downlink_gb(passes, minutes, mbps)
+    gen = D * 1000
+    return {"cap_gb": cap, "share": min(1, cap / gen), "days": gen / cap, "backlog_tb": max(0, N * (gen - cap) / 1000)}</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab1-state"></pre></details></div>
 </section>
 
 <section class="box sec" id="lab2" data-lv="2">
@@ -606,7 +607,7 @@ longest pass         = 2λ ÷ 360° × T      (satellite passes directly over th
     lam = torch.acos(Re * torch.cos(er) / a) - er          # half-angle of the arc in view (radians)
     T = 2 * math.pi * torch.sqrt(a * a * a / 398600)       # orbital period (seconds)
     lam, T = lam.item(), T.item()
-    return {"lam": lam, "period": T, "pass": 2 * lam / (2 * math.pi) * T, "in_view": lam / math.pi}</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-geo-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-geo-state"></pre></details></div>
+    return {"lam": lam, "period": T, "pass": 2 * lam / (2 * math.pi) * T, "in_view": lam / math.pi}</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-geo-state"></pre></details></div>
 <h3 class="sub">How much of the day is in contact</h3>
 <div class="two">
 <div>
@@ -637,7 +638,7 @@ orbits / day = 1440 ÷ 95 ≈ 15.2</div>
 <p class="cap est" style="margin:2px 0 8px;font-style:italic">Not exact: shown to illustrate a trend.</p>
 <div class="dv"><b>Developer view</b> <span class="cap">Share of the day in contact, and the wait between passes.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def contact_day(P, T):
     """Share of the day in contact, and the average wait between evenly spaced passes (minutes)."""
-    return {"in_contact": min(1, P * T / 1440), "wait_min": 1440 / P - T}</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-lab2-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab2-state"></pre></details></div>
+    return {"in_contact": min(1, P * T / 1440), "wait_min": 1440 / P - T}</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab2-state"></pre></details></div>
 </section>
 
 <section class="box sec" id="lab3" data-lv="2">
@@ -704,7 +705,7 @@ def packet_loss(p, L, mode, seed, N=2000):
     for v in lost.tolist():
         run = run + 1 if v else 0
         longest = max(longest, run)
-    return {"lost": lost, "lost_share": int(lost.sum()) / N, "events": int(starts.sum()), "longest": longest}</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-lab3-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab3-state"></pre></details></div>
+    return {"lost": lost, "lost_share": int(lost.sum()) / N, "events": int(starts.sum()), "longest": longest}</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab3-state"></pre></details></div>
 </section>
 
 <section class="box sec" id="lab4" data-lv="2">
@@ -743,7 +744,7 @@ def packet_loss(p, L, mode, seed, N=2000):
 <p class="cap" style="margin:0 0 6px">Each bar is one of the quantities above, on a scale where every step to the right is ten times more. It follows the sliders: change the model, the rounds or the raw data and watch the bars move.</p>
 <div class="scroll"><div style="min-width:560px"><svg id="lad" viewBox="0 0 640 170" role="img" aria-label="Log-scale bars comparing raw data, daily downlink capacity, model size and total model traffic"></svg></div></div>
 <h3 class="sub">Whether the model fits in a contact window</h3>
-<p class="cap" style="margin:0 0 6px">Each bar is one contact window, in seconds. The red line is how long it takes to receive the model at the uplink rate above (U). Green windows are long enough to deliver the whole model in one go; grey ones are not.</p>
+<p class="cap" style="margin:0 0 6px">Each bar is one contact window, in seconds. The red line is how long it takes to receive the model at the uplink rate above (U). Green windows are long enough to deliver the whole model in a single window; gray ones are not.</p>
 <div class="scroll"><div style="min-width:560px"><svg id="wnd" viewBox="0 0 640 190" role="img" aria-label="Sixteen contact windows compared with the time needed to receive the model"></svg></div></div>
 <p class="cap" id="wndt" style="margin-top:4px"></p>
 <p class="cap"><b>About these two drawings.</b> The bars in the first are the same arithmetic as the numbers above. In the second, the 16 window lengths are random values between 2 and 10 seconds, matching windows of at most 10 s. Resample to see another set.</p>
@@ -755,7 +756,7 @@ send-back time  t_tx = s × 8 ÷ R
 model traffic   = K × 2 × s                 (one copy down, one copy up, per round)
 break-even      = D × 1,000,000 ÷ (2 × s)</div>
 <p class="key"><b>Symbols.</b> s: model size in megabytes. b: bits stored per weight (32 is full precision; fewer is quantization, Module 1 section 8). U and R: uplink and downlink rate in Mbps. W: the length of one usable stretch of contact, in seconds. K: how many rounds this one satellite takes part in. D: terabytes of raw data it would otherwise send (same scale as Lab 1). The factor 8 converts megabytes to megabits.</p>
-<p class="cap"><b>Reading the numbers.</b> The three model sizes are MobileNetV3 Large 22 MB, EfficientNetB3 48 MB and ResNet50 98 MB. They look like full 32-bit weights, so 32 is the default. The uplink default is 15 Mbps and the downlink default is 111 Mbps. For the 22 MB model the lab gives 11.7 s. The 10 s window is the stretch of a pass that is usable, since a whole pass is minutes long. K and D are your what-ifs, and the bit widths are arithmetic. The traffic comparison counts weights only, ignoring protocol overhead and retransmissions.</p>
+<p class="cap"><b>Reading the numbers.</b> The three model sizes are MobileNetV3 Large 22 MB, EfficientNetB3 48 MB and ResNet50 98 MB. These sizes correspond to weights stored at 32 bits, so 32 is the default. The uplink default is 15 Mbps and the downlink default is 111 Mbps. For the 22 MB model the lab gives 11.7 s. The 10 s window is the stretch of a pass that is usable, since a whole pass is minutes long. K and D are your what-ifs, and the bit widths are arithmetic. The traffic comparison counts weights only, ignoring protocol overhead and retransmissions.</p>
 <p class="cap est" style="margin:2px 0 8px;font-style:italic">Not exact: shown to illustrate a trend.</p>
 
 <div class="dv"><b>Developer view</b> <span class="cap">Model size, transfer times, traffic over K rounds, and the 16 random windows.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def model_link(size_mb32, bits, U, R, W, K, D):
@@ -769,7 +770,7 @@ break-even      = D × 1,000,000 ÷ (2 × s)</div>
 def window_lengths(seed):
     """16 contact-window lengths, random between 2 and 10 seconds."""
     r = rng(seed * 77)
-    return torch.tensor([2 + 8 * r() for _ in range(16)])</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-lab4-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab4-state"></pre></details></div>
+    return torch.tensor([2 + 8 * r() for _ in range(16)])</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab4-state"></pre></details></div>
 <h3 class="sub" style="margin-top:16px">Start training before the download ends</h3>
 <p class="cap" style="margin:0 0 8px">A worked example: downloading the model takes 14.7 s (11.7 s of transmission plus 3 s waiting for the next window), training takes 22.1 s, and the whole round takes 37.9 s because training only starts after the last block arrives; the other stages make up the rest. The fix, overlapped block-wise scheduling (OBS), splits the model into blocks and trains on a block as soon as it arrives, so the GPU is not idle during the download. It has been reported to give up to a 20.5× speedup in end-to-end training against baselines.</p>
 <div class="two">
@@ -803,7 +804,7 @@ M = 1 gives download then train: 14.7 + 22.1 = 36.8 s</div>
         st = max((i + 1) * d, fin)
         starts.append(st)
         fin = st + t
-    return {"block": d, "train": t, "starts": starts, "overlapped": fin, "sequential": Dt + Tt}</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-obs-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-obs-state"></pre></details></div>
+    return {"block": d, "train": t, "starts": starts, "overlapped": fin, "sequential": Dt + Tt}</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-obs-state"></pre></details></div>
 </section>
 
 <section class="box sec" id="lab5" data-lv="2">
@@ -849,7 +850,7 @@ asynchronous updates by T_s  = sum over k of floor((T_s − o_k) ÷ g_k)</div>
     g, o = torch.tensor(gs[:K]), torch.tensor(os_[:K])
     Ts = (o + g).max().item()
     asy = int(torch.floor((Ts - o) / g).sum())             # updates an asynchronous server would have applied
-    return {"gaps": gs, "offsets": os_, "sync_first": Ts, "async_updates": asy}</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-lab5-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab5-state"></pre></details></div>
+    return {"gaps": gs, "offsets": os_, "sync_first": Ts, "async_updates": asy}</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab5-state"></pre></details></div>
 </section>
 
 <section class="box sec" id="lab6" data-lv="2">
@@ -869,7 +870,7 @@ asynchronous updates by T_s  = sum over k of floor((T_s − o_k) ÷ g_k)</div>
 <div class="lc" id="lcbox-m2l6">
 <p><span class="lk">Try</span>Lower <b>Compute ratio ρ</b> to model a weaker satellite, then raise <b>Local epochs E</b>.</p>
 <p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="v6"></span></p>
-<p><span class="lk">Takeaway</span>Onboard computers are much weaker than ground GPUs, so local training that takes minutes on the ground can take hours in orbit. Whether the update is ready by the next pass decides whether that satellite can take part in the round (Modules 4 and 6).</p>
+<p><span class="lk">Takeaway</span>Onboard computers are much weaker than ground GPUs, so local training takes many times longer in orbit than on the ground: ten times longer at ρ = 0.1. Whether the update is ready by the next pass decides whether that satellite can take part in the round (Modules 4 and 6).</p>
 </div>
 
 </div>
@@ -884,7 +885,7 @@ inference time ≈ satellite time ÷ 10</div>
     """E epochs at tg seconds each on a ground GPU, and on a satellite with rho of its compute."""
     ground = E * tg
     sat = ground / rho
-    return {"ground": ground, "satellite": sat, "inference": sat / 10}</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-lab6-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab6-state"></pre></details></div>
+    return {"ground": ground, "satellite": sat, "inference": sat / 10}</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab6-state"></pre></details></div>
 </section>
 
 <section class="box sec nw" id="lab" data-lv="2">
@@ -917,7 +918,7 @@ inference time ≈ satellite time ÷ 10</div>
     if key == "blocks":                                    # the overlapped schedule with 1, 4 and 16 blocks
         return [overlap_schedule(M) for M in (1, 4, 16)]
     if key == "passes":                                    # Lab 1 at 1 TB a day with 12, 60 and 300 passes
-        return [volume_backlog(1, 30, P) for P in (12, 60, 300)]</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-lab-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab-state"></pre></details></div>
+        return [volume_backlog(1, 30, P) for P in (12, 60, 300)]</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab-state"></pre></details></div>
 </section>
 <p class="go" data-lv="2"><button type="button" class="p" data-go="3" data-jump>Continue to Advanced: Evaluate &amp; Create →</button></p>
 
@@ -1014,7 +1015,7 @@ def standard_round(x):
     rx_passes = math.ceil(x["rx_seconds"] / x["pass_seconds"])
     train_passes = max(1, math.ceil(x["train_seconds"] / x["gap_seconds"]))
     tx_passes = math.ceil(x["tx_seconds"] / x["pass_seconds"])
-    return rx_passes + train_passes + tx_passes - 1</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-st-code"></pre></details><details><summary>Rule used by the latest run</summary><pre id="dv-st-rule"></pre></details><details><summary>Live values of the latest run</summary><pre id="dv-st-state"></pre></details></div>
+    return rx_passes + train_passes + tx_passes - 1</pre></details><details><summary>Rule used by the latest run</summary><pre id="dv-st-rule"></pre></details><details><summary>Live values of the latest run</summary><pre id="dv-st-state"></pre></details></div>
 </section>
 
 <section class="box q" id="quiz" style="margin-top:16px">
@@ -1030,7 +1031,7 @@ def standard_round(x):
 <div class="q2" style="margin-top:14px">
 <div><b>2.</b> <span class="bl">Apply</span>A 22 MB model is sent at 15 Mbps. Why is this a problem for a 10 s window?</div>
 <button type="button" data-m="Right. 22 × 8 ÷ 15 is about 11.7 s, longer than the window, so the model cannot be delivered in one stretch and has to wait for a rare long connection or be split.">It takes about 11.7 s, longer than the window</button>
-<button type="button" data-m="Not quite. 22 MB is the model’s size, and the problem is how long it takes to move at 15 Mbps.">22 MB is bigger than the satellite’s memory</button>
+<button type="button" data-m="Not quite. 22 MB is the model’s size, and the problem is how long it takes to move at 15 Mbps.">22 MB is larger than the satellite’s memory</button>
 <button type="button" data-m="Not quite. Packet loss makes it worse, but the 11.7 s figure comes from size and rate alone, before any loss.">Packet loss makes every transfer fail</button>
 <p class="fb" role="status" style="min-height:44px;margin:10px 0 0;font-size:14px"></p>
 </div>
@@ -1038,7 +1039,7 @@ def standard_round(x):
 <div><b>3.</b> <span class="bl">Understand</span>Why does synchronous FedAvg with a single ground station start slowly?</div>
 <button type="button" data-m="Not quite. The satellites do not need to share data; the issue is timing.">The satellites cannot share data with each other</button>
 <button type="button" data-m="Right. The server waits for every selected client, so the satellite with the longest gap between contacts decides when the first aggregate exists. In the example that was over nine hours.">It waits for the slowest satellite’s contacts</button>
-<button type="button" data-m="Not quite. Model size matters in other sections, but their example is about contact timing.">The model is too large to aggregate</button>
+<button type="button" data-m="Not quite. Model size matters in other sections, but this example is about contact timing.">The model is too large to aggregate</button>
 <p class="fb" role="status" style="min-height:44px;margin:10px 0 0;font-size:14px"></p>
 </div>
 <div class="q2" style="margin-top:14px">
@@ -1229,7 +1230,7 @@ function dot(col) { return '<span class="dot" style="background:' + cv(col) + '"
 
 /* ---------- developer view ---------- */
 function srcOf() { return Array.prototype.map.call(arguments, function (f) { return f.toString(); }).join('\n\n'); }
-function show(id, obj) { var e = $(id); if (e) e.textContent = typeof obj === 'string' ? obj : JSON.stringify(r3all(obj), null, 2); }
+function show(id, obj) { var e = $(id); if (e) { e.__raw = typeof obj === 'string' ? null : obj; e.textContent = typeof obj === 'string' ? obj : JSON.stringify(r3all(obj), null, 2); } }
 function initDev(code) {                                   // code: { key: [functions shown for that panel] }
   var k; for (k in code) show('dv-' + k + '-code', srcOf.apply(null, code[k]));
   $('dev').onchange = function () { document.body.classList.toggle('dev', this.checked); };
@@ -1811,7 +1812,7 @@ function constel(){
  for(var i=0;i<q.length-1;i++)h+='<line x1="'+q[i][0]+'" y1="'+q[i][1]+'" x2="'+q[i+1][0]+'" y2="'+q[i+1][1]+'" stroke="'+acc+'" stroke-width="1.6"/>';
  h+='<line x1="120" y1="42" x2="120" y2="116" stroke="'+acc+'" stroke-width="2"/>';
  q.forEach(function(p,i){h+=satIcon(p[0],p[1],i==2?acc:ink,1,.75)});
- h+=T(120,22,'links between neighbours',{a:'middle',s:9});
+ h+=T(120,22,'links between neighbors',{a:'middle',s:9});
  $('k2').innerHTML=h;
  // k3
  h=earth()+'<path d="M6 60Q60 18 114 60" fill="none" stroke="'+ln+'" stroke-dasharray="2 3"/><path d="M126 60Q180 18 234 60" fill="none" stroke="'+ln+'" stroke-dasharray="2 3"/>';
@@ -1837,7 +1838,7 @@ function orbit(){
  $('oho').textContent=hh+' km';$('oeo').textContent=e+'°';
  var pass=G.pass;show('dv-geo-state',{altitudeKm:hh,minElevationDeg:e,halfAngleRad:G.lam,periodSeconds:G.period,longestPassSeconds:G.pass,shareOfOrbitInView:G.inView});
  $('op').textContent=(Tp/60).toFixed(1)+' min';$('ot').textContent=(pass/60).toFixed(1)+' min';$('of').textContent=(lam/Math.PI*100).toFixed(1)+'%';
- $('ov').textContent='At '+hh+' km with e = '+e+'°, a satellite passing straight over the station is in view for at most about '+(pass/60).toFixed(1)+' minutes of a '+(Tp/60).toFixed(1)+'-minute orbit. Real systems: under 6 minutes to about 4.';
+ $('ov').textContent='At '+hh+' km with e = '+e+'°, a satellite passing straight over the station is in view for at most about '+(pass/60).toFixed(1)+' minutes of a '+(Tp/60).toFixed(1)+'-minute orbit. Reported passes last from about 4 to under 6 minutes.';
  var Rp=300,Ro=Rp*a/Re,cx=180,gy=120,cy=gy+Rp,gsx=cx,ink=css('--ink'),mu=css('--mute'),acc=css('--acc'),ln=css('--line');
  function pt(th){return[cx+Ro*Math.sin(th),cy-Ro*Math.cos(th)]}
  var p1=pt(-lam),p2=pt(lam),th0=Math.min(Math.asin(Math.min(.99,165/Ro)),Math.max(.3,2.2*lam)),q1=pt(-th0),q2=pt(th0);
@@ -1873,7 +1874,7 @@ function windows(){
  h+='<line x1="'+X0+'" x2="'+(X0+W)+'" y1="'+sy(t)+'" y2="'+sy(t)+'" stroke="'+css('--c0')+'" stroke-width="2.5" stroke-dasharray="6 4"/>'+T(X0+W,sy(t)-5,'time to receive the model: '+t.toFixed(1)+' s',{a:'end',s:11,c:css('--c0'),b:1})+T(8,12,'s',{s:10})+T(X0+W/2,H-2,'contact window number',{a:'middle',s:10});
  $('wnd').innerHTML=h;
  M2L4.windows={seed:wseed,lengths:wins.slice(),receiveSeconds:t,longEnough:n};show('dv-lab4-state',M2L4);
- $('wndt').textContent=n+' of 16 windows are long enough to deliver '+fmtMB(s)+' in one go at '+U+' Mbps (time needed '+t.toFixed(1)+' s).';
+ $('wndt').textContent=n+' of 16 windows are long enough to deliver '+fmtMB(s)+' in a single window at '+U+' Mbps (time needed '+t.toFixed(1)+' s).';
 }
 function vis(){window.ladder_ok=1;arch();constel();asym();orbit();ladder();windows()}
 $('oh').oninput=orbit;$('oe').oninput=orbit;$('wnr').onclick=function(){wseed++;windows()};
@@ -1897,7 +1898,8 @@ initM2();
 
 (function(){
 function el(i){return document.getElementById(i)}
-function J(i){var e=el(i);if(!e)return null;try{return JSON.parse(e.textContent)}catch(x){return null}}
+function RAW(o){if(typeof o==='number')return isFinite(o)?o:String(o);if(Array.isArray(o)||(o&&o.buffer))return Array.prototype.map.call(o,RAW);if(o&&typeof o==='object'){var out={},k;for(k in o)out[k]=RAW(o[k]);return out}return o}
+function J(i){var e=el(i);if(!e)return null;if(e.__raw){try{return JSON.parse(JSON.stringify(RAW(e.__raw)))}catch(x){}}try{return JSON.parse(e.textContent)}catch(x){return null}}
 function LC(out,watch,fn){var o=el(out);if(!o)return;var last=null,pend=false;
 function run(){pend=false;var h=null;try{h=fn()}catch(x){h=null}if(h!=null&&h!==last){last=h;o.innerHTML=h}}
 function sch(){if(!pend){pend=true;setTimeout(run,0)}}
