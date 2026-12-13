@@ -212,262 +212,8 @@ body.dev .dv{display:block}
 <button type="button" data-go="3" aria-selected="false"><b>Advanced</b><span>Evaluate &amp; Create</span><i id="lvd3"></i></button>
 <button type="button" data-go="0" aria-selected="false"><b>All</b><span>Show every level</span></button>
 </div>
-<div class="devbar"><label><input type="checkbox" id="dev"> Developer view</label><span class="cap" style="margin:0">Shows the code that runs each visualization, a PyTorch version that gives the same results, and the live values.</span></div>
-<section class="box sec obj" data-lv="1">
-<h2>Beginner goals</h2>
-<p class="cap" style="margin:0">The three levels follow Bloom’s Taxonomy. Read sections 1 and 2 and “More steps, more pull”, then do the short activities at the end of this level.</p>
-<ul>
-<li><span class="bl">Remember</span><b>Define</b> local step, straggler, deadline, objective inconsistency, proximal term and normalized averaging, and <b>identify</b> why satellites compute at different speeds.</li>
-<li><span class="bl">Understand</span><b>Explain</b> what waiting, dropping and keeping partial work each cost, and why averaging uneven work favors the satellites that took more steps.</li>
-</ul>
-</section>
-<section class="box sec obj" data-lv="2">
-<h2>Intermediate goals</h2>
-<p class="cap" style="margin:0">Use the preconfigured training demo and the tug of war in sections 3 and 4. Each guided experiment asks for a prediction first, then takes the median over five hardware patterns.</p>
-<ul>
-<li><span class="bl">Apply</span><b>Calculate</b> how many steps a slow satellite finishes before a deadline and what FedNova makes of two uneven updates, and <b>predict</b> what the deadline, μ and the slowest speed change before you <b>use</b> the demo to test it.</li>
-<li><span class="bl">Analyze</span><b>Break down</b> a loss of accuracy into its causes: who was dropped, who took fewer steps, and what data they hold.</li>
-</ul>
-</section>
-<section class="box sec obj" data-lv="3">
-<h2>Advanced goals</h2>
-<p class="cap" style="margin:0">Read what else helps and the limits of this demo, then design your own round. The studio takes the median over five hardware patterns and judges every run against waiting for all.</p>
-<ul>
-<li><span class="bl">Create</span><b>Design</b> a deadline, a proximal strength and a way of combining uneven work, and <b>write</b> your own aggregation rule in code.</li>
-<li><span class="bl">Evaluate</span><b>Compare</b> your designs on accuracy, balance across classes, hours to 80%, time spent computing and work thrown away, then <b>justify</b> one with evidence.</li>
-</ul>
-</section>
-
-<nav class="nav" id="nav" aria-label="Module sections"></nav>
-
-<section class="box sec" id="s1" data-lv="1">
-<h2>1 Why satellites compute at different speeds</h2>
-<p class="cap" style="margin:0 0 8px">Federated learning on phones already has to live with a fleet whose devices differ in hardware, software, connectivity, performance and the state they have stored (Kairouz et al., 2021). Satellites add their own reasons. Although the computing power of satellites has improved, it remains limited compared with a ground station, which allows only lightweight neural networks on board (Zhao et al., 2026, the OSGS paper, which models a satellite’s computer with an NVIDIA Jetson AGX Orin and a 5 W power limit).</p>
-<div class="loop l3">
-<div><b>Different hardware</b>Satellites carry different processors. The Age-Aware paper (Wang et al., 2026) describes each satellite’s computing by its CPU frequency and, in its simulation, draws those frequencies between 1 and 3 GHz.</div>
-<div><b>Speed costs energy</b>In the same paper, a job of C cycles at frequency f takes C / f seconds and uses C·f²·ν joules. Running twice as fast halves the time but uses four times the energy per cycle.</div>
-<div><b>Energy comes from sunlight</b>Satellites charge their batteries from solar panels only while in sunlight, and the same battery powers the radio links. Computing gets what is left, and a battery must not be drained below a safe level (the Age-Aware paper’s depth-of-discharge limit).</div>
-</div>
-<div class="f">local step:   one pass of gradient descent over the satellite's own images
-speed s_k:    local steps satellite k can do per hour
-E:            the local steps a full update needs (20 here, as in Modules 3 to 5)
-time for E:   E / s_k hours</div>
-<p class="key"><b>In this module.</b> The same 12 satellites and four-class toy as Modules 4 and 5, now in three hardware tiers: 6 <b>fast</b> satellites (40 steps an hour, so 30 minutes for E = 20), 3 <b>medium</b> (20 an hour, 1 hour) and 3 <b>slow</b> (10% of the fast speed by default: 4 steps an hour, 5 hours). Each satellite’s speed is its tier’s value times a random factor between 0.8 and 1.2, drawn by the <em>hardware pattern</em>. To isolate computing, every satellite can reach the server when its work is done, and each round adds 15 minutes to send the model and collect the updates. Modules 4 and 5 covered the contact windows.</p>
-<p class="cap">A satellite that has not finished when the others have is a <b>straggler</b>. The question of this module is what the server should do about it.</p>
-</section>
-
-<section class="box sec" id="s2" data-lv="1">
-<h2>2 Three ways to handle a straggler</h2>
-<div class="loop l3">
-<div><b>Wait for all</b>Every satellite does all E steps and the server waits for the last one. The average is the same as in Module 3, but a round lasts as long as the slowest satellite needs, and the fast satellites sit idle in the meantime.</div>
-<div><b>Deadline, drop</b>The server closes the round T hours after it starts and drops every satellite that has not finished its E local steps. In this module a step is one pass over a satellite’s 50 images, so E steps are also E epochs. Dropping is not part of FedAvg itself, but the FedProx paper calls it common practice and ran FedAvg this way in its experiments: devices given fewer than E epochs of work in a round were dropped when the round’s clock ran out (Li et al., 2020). Kairouz et al. describe dropping stragglers once enough devices have reported. Rounds are short, but work already done is thrown away, with the energy it cost.</div>
-<div><b>Deadline, partial work</b>The server closes at T and every satellite hands in whatever it finished: E steps for the fast ones, fewer for the slow ones. FedProx calls this tolerating partial work: instead of dropping the slower devices, the server aggregates the partial solutions they send (Li et al., 2020). Rounds are short and no work is wasted, but the updates are uneven: a fast satellite hands in 20 steps of training and a slow one only a few, and averaging them as they are lets the fast satellites pull the model further. The next box, <em>More steps, more pull</em>, shows why that matters.</div>
-</div>
-<div class="ctl" id="gbtn" role="group" aria-label="Rule for a round"><button type="button" data-r="wait">Wait for all</button><button type="button" data-r="drop" class="p">Deadline, drop</button><button type="button" data-r="partial">Deadline, partial work</button></div>
-<svg id="gantt" style="max-width:760px" viewBox="0 0 560 340" role="img" aria-label="One round: how long each satellite computes, and who is dropped or hands in partial work"></svg>
-<div class="lg" id="gl"></div>
-<div class="stats" id="gst" style="margin-top:8px"></div>
-<div class="lc" id="lcbox-m6g">
-<p><span class="lk">Try</span>Click <b>Wait for all</b>, <b>Deadline, drop</b> and <b>Deadline, partial work</b> in turn and compare the bars, the red crosses and the numbers above.</p>
-<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="lc-m6g"></span></p>
-<p><span class="lk">Takeaway</span>Mixed hardware forces a choice. Waiting wastes the fast satellites’ time, dropping wastes the slow satellites’ work and loses whatever data only they hold, and partial work keeps everyone but makes the updates uneven.</p>
-</div>
-
-<p class="cap"><b>Reading the figure.</b> Each row is one satellite, colored by the class it holds when the data is tied to the hardware: the fast satellites hold A or B, the medium hold C and the slow hold D, as the orbit groups did in Modules 4 and 5. The dashed outline is the time all E = 20 steps would take; the filled bar is the computing actually done this round. Grey after a bar is waiting. A red cross is work that was done and then thrown away. The dashed line is the end of the round, and the blue band after it is the 15 minutes to send and collect. The Intermediate level lets you change the deadline and the slow tier’s speed.</p>
-<div class="dv"><b>Developer view</b> <span class="cap">The hardware pattern and how many steps each satellite finishes in one round.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def make_speeds(rho, hp):
-    """Hardware pattern hp: each satellite's local steps per hour is its tier's speed times 0.8 to 1.2.
-    The slow tier runs at rho times the fast tier's speed."""
-    r = rng(hp * 7717)
-    base = [FAST, MID, FAST * rho]
-    return [base[tier(k)] * (0.8 + 0.4 * r()) for k in range(K)]
-
-def round_steps(rule, speeds, E, T):
-    """How many local steps each satellite finishes. "wait": the round lasts until the slowest has done E steps.
-    Any other rule: the round lasts T hours and a satellite does what fits, at most E."""
-    length = max(E / s for s in speeds) if rule == "wait" else T
-    return length, [min(E, math.floor(s * length + 1e-9)) for s in speeds]</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-round-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-round-state"></pre></details></div>
-</section>
-
-<section class="box sec" id="s2b" data-lv="1">
-<h2>More steps, more pull</h2>
-<p class="cap" style="margin:0 0 8px">Keeping partial work has a hidden cost. Picture two satellites tugging one shared number. Satellite S1’s data is best served by −1 and S2’s by +1, so the best shared value is the middle, 0. Each round both start from the shared value and walk toward their own target, one small step at a time. S1 manages 2 steps per round and S2 manages 20. Plain averaging (FedAvg) then settles where the two walks balance, and that is far from 0: S2 walked further each round, so it pulls harder.</p>
-<svg id="rope1" style="max-width:760px" viewBox="0 0 560 118" role="img" aria-label="Two satellites pulling a shared value; FedAvg settles near S2, which takes more steps"></svg>
-<p class="cap">This is <b>objective inconsistency</b> (Wang et al., 2020): with uneven numbers of local steps, FedAvg and many related methods converge to the best point of a different, mismatched objective, which weights each satellite by how many steps it took, and “the convergence point of FedAvg can be arbitrarily away” from the true one. This module compares plain FedAvg with two fixes, FedProx and FedNova. The rest of this box explains all three with the same symbols.</p>
-<h3 class="sub">The symbols</h3>
-<div class="scroll"><table class="wrap">
-<tr><th>Symbol</th><th>What it is</th><th>In this module</th></tr>
-<tr><td>W</td><td>The global model the server sends out at the start of a round</td><td>The 12 numbers of the four-class toy classifier</td></tr>
-<tr><td>w<sub>k</sub></td><td>Satellite k’s model when it hands in its work</td><td>One for every satellite included</td></tr>
-<tr><td>τ<sub>k</sub> (tau)</td><td>The local steps satellite k finished this round</td><td>20 for a fast satellite; 3 or 4 for a slow one with a 1-hour deadline</td></tr>
-<tr><td>Δ<sub>k</sub> = w<sub>k</sub> − W</td><td>Satellite k’s change: how far, and in which direction, its training moved the model</td><td>Usually larger after more steps</td></tr>
-<tr><td>Δ<sub>k</sub>/τ<sub>k</sub></td><td>Its change per step: how far one of its steps moved the model, on average</td><td></td></tr>
-<tr><td>n<sub>k</sub> and n</td><td>The images satellite k holds, and the total over the satellites included</td><td>50 each, so n = 600 when all 12 are included</td></tr>
-<tr><td>p<sub>k</sub> = n<sub>k</sub>/n</td><td>Satellite k’s share of the data: its weight in the average</td><td>1/12 each when all 12 are included</td></tr>
-<tr><td>L<sub>k</sub>(w)</td><td>Satellite k’s loss: how wrong a model w is on k’s own images</td><td></td></tr>
-<tr><td>η (eta)</td><td>The size of each local step</td><td>0.5 for the satellites’ training</td></tr>
-<tr><td>μ (mu)</td><td>FedProx’s strength: how hard training is pulled back toward W</td><td>0.1 by default; 0 turns it off</td></tr>
-<tr><td>τ<sub>eff</sub></td><td>FedNova’s effective number of steps: how many average steps the global model moves</td><td>About 15 with a 1-hour deadline</td></tr>
-</table></div>
-<h3 class="sub">FedAvg: average the models</h3>
-<p class="eqn">W<sub>new</sub> = Σ<sub>k</sub> p<sub>k</sub>·w<sub>k</sub> = W + Σ<sub>k</sub> p<sub>k</sub>·Δ<sub>k</sub><small>both sums run over the satellites included this round</small></p>
-<p class="cap">The new global model is the data-weighted average of the models handed in, which is the same as the old model plus the data-weighted average change. Nothing in the formula looks at τ<sub>k</sub>, and with uneven work that is the problem. Each local step moves a satellite further toward what its own images prefer, so a satellite that took more steps usually hands in a larger change. Writing each change as its steps times its change per step, Δ<sub>k</sub> = τ<sub>k</sub>·(Δ<sub>k</sub>/τ<sub>k</sub>), shows what FedAvg does with uneven work:</p>
-<p class="eqn">W<sub>new</sub> = W + Σ<sub>k</sub> p<sub>k</sub>·τ<sub>k</sub>·(Δ<sub>k</sub>/τ<sub>k</sub>)<small>each satellite’s change per step counts by its data share times its steps</small></p>
-<p class="cap"><b>An example.</b> Two satellites hold the same number of images, so p<sub>k</sub> = 1/2 for each. One takes 16 steps and moves a weight by +0.64, about +0.04 per step. The other takes 4 steps and moves it by −0.2, about −0.05 per step. Their steps are about the same size, yet FedAvg moves the weight by (0.64 − 0.2)/2 = +0.22, in the first satellite’s direction, because it took four times as many steps.</p>
-<h3 class="sub">FedProx: keep each satellite near the model it received</h3>
-<p class="cap">FedProx changes the training on each satellite and keeps FedAvg’s average on the server (Li et al., 2020). Each satellite minimizes its own loss plus a penalty for moving away from W:</p>
-<p class="eqn">minimize L<sub>k</sub>(w) + μ/2·‖w − W‖²<small>‖w − W‖² is the squared distance between w and W: the sum of the squared differences of their numbers</small></p>
-<p class="cap">Here w is the satellite’s model as it trains, and μ ≥ 0 sets how strong the penalty is. Each local step follows the gradient of both parts, w ← w − η·(∇L<sub>k</sub>(w) + μ·(w − W)). The first part moves w toward what the satellite’s images prefer. The second pulls it back toward W, and harder the further w has gone. It works like a leash: a satellite can only get so far from W before the pull back balances the pull of its own data, however many steps it takes. So a fast satellite’s extra steps add less, and its change comes out closer in size to a slow satellite’s. With μ = 0 there is no leash and FedProx is plain partial work. A larger μ shortens the leash: it evens things out more, but every satellite moves less, so each round moves the model less (Wang et al., 2020).</p>
-<p class="cap"><b>Partial work, measured.</b> FedProx accepts whatever a satellite finished, and its theory measures how much that is with a number γ between 0 and 1. Write h<sub>k</sub>(w) = L<sub>k</sub>(w) + μ/2·‖w − W‖² for the satellite’s local problem. Its result w is <em>γ-inexact</em> if</p>
-<p class="eqn">‖∇h<sub>k</sub>(w)‖ ≤ γ·‖∇h<sub>k</sub>(W)‖<small>how steep the local problem still is where the satellite stopped, compared with how steep it was at the start</small></p>
-<p class="cap">γ = 0 means the satellite solved its local problem exactly, a smaller γ means more of the work was done, and γ = 1 allows no progress at all. A slow satellite that stops after a few steps usually has a larger γ than a fast one that ran all 20. Letting γ differ from satellite to satellite and from round to round is how FedProx’s theory covers stragglers. FedAvg is the special case with μ = 0, plain gradient steps and the same amount of work on every client (Li et al., 2020).</p>
-<h3 class="sub">FedNova: average the change per step</h3>
-<p class="cap">FedNova leaves the training alone and changes the server’s average (Wang et al., 2020). Each satellite reports its τ<sub>k</sub> along with its model, and the server works in three steps:</p>
-<ol class="cap" style="margin:4px 0 0;padding-left:20px">
-<li>It turns each change into a change per step, Δ<sub>k</sub>/τ<sub>k</sub>.</li>
-<li>It averages those with the data shares alone, d = Σ<sub>k</sub> p<sub>k</sub>·(Δ<sub>k</sub>/τ<sub>k</sub>), so every satellite’s step counts by its share of the data, whatever its number of steps. d is the move of one typical step.</li>
-<li>It moves the global model τ<sub>eff</sub> of these typical steps: W<sub>new</sub> = W + τ<sub>eff</sub>·d.</li>
-</ol>
-<p class="eqn">W<sub>new</sub> = W + τ<sub>eff</sub>·Σ<sub>k</sub> p<sub>k</sub>·(Δ<sub>k</sub>/τ<sub>k</sub>), &nbsp; τ<sub>eff</sub> = Σ<sub>k</sub> p<sub>k</sub>·τ<sub>k</sub></p>
-<p class="cap"><b>What τ<sub>eff</sub> does.</b> The typical step d sets the direction, and τ<sub>eff</sub> sets how far the global model moves along it in one round. FedNova uses the data-weighted average of the steps the satellites took, about 15 here with a 1-hour deadline. In the FedAvg formula above the weights p<sub>k</sub>·τ<sub>k</sub> add up to that same number, so FedNova moves the model about as far each round as FedAvg would. Only the direction changes, because a fast and a slow satellite now count the same per step. A smaller τ<sub>eff</sub> would move the model less each round and a larger one further, always in the same direction.</p>
-<p class="cap"><b>The example again.</b> The changes per step are +0.04 and −0.05, so their average is d = −0.005, and τ<sub>eff</sub> = (16 + 4)/2 = 10. FedNova moves the weight by 10 × (−0.005) = −0.05 instead of FedAvg’s +0.22. Neither satellite outweighs the other, because each counts by its typical step.</p>
-<h3 class="sub">The three side by side</h3>
-<div class="scroll"><table class="wrap">
-<tr><th></th><th>FedAvg</th><th>FedProx</th><th>FedNova</th></tr>
-<tr><td>What it changes</td><td>Nothing: it is the baseline</td><td>The training on each satellite</td><td>The server’s average</td></tr>
-<tr><td>New global model</td><td>W + Σ<sub>k</sub> p<sub>k</sub>·Δ<sub>k</sub></td><td>The same FedAvg average, of models trained with the penalty μ/2·‖w − W‖²</td><td>W + τ<sub>eff</sub>·Σ<sub>k</sub> p<sub>k</sub>·(Δ<sub>k</sub>/τ<sub>k</sub>)</td></tr>
-<tr><td>A satellite’s change per step counts by</td><td>p<sub>k</sub>·τ<sub>k</sub></td><td>p<sub>k</sub>·τ<sub>k</sub>, but the leash keeps the changes closer in size</td><td>p<sub>k</sub> alone</td></tr>
-<tr><td>Setting to choose</td><td>None</td><td>μ</td><td>None: τ<sub>eff</sub> is set from the τ<sub>k</sub></td></tr>
-<tr><td>What it costs</td><td>The tilt toward the satellites that took more steps</td><td>Each round moves the model less as μ grows</td><td>Each satellite must also report its τ<sub>k</sub></td></tr>
-</table></div>
-</section>
-
-<section class="box sec nw" id="bact" data-lv="1">
-<h2>Recall and explain: check the Beginner level</h2>
-<p class="cap" style="margin:0">Four short activities on sections 1 and 2. Nothing is graded or saved.</p>
-<div class="act"><h3><span class="bl">Remember</span>Match each term to its meaning</h3><div id="bmatch"></div></div>
-<div class="act"><h3><span class="bl">Understand</span>Which way of handling stragglers does each statement describe?</h3><div id="border"></div></div>
-<div class="act"><h3><span class="bl">Remember</span>Why is computing on a satellite limited? Pick the reason each fact shows</h3><div id="bclass"></div></div>
-<div class="act"><h3><span class="bl">Understand</span>Explain it in your own words</h3><label for="bown" style="font-size:14px">A classmate asks: “If keeping partial work wastes nothing, why isn’t it simply the best choice?” Write two or three sentences, then compare.</label>
-<textarea id="bown" placeholder="Type your explanation here"></textarea>
-<div class="ctl"><button type="button" id="bshow">Compare with a model answer</button></div>
-<div id="bmodel" hidden>
-<p style="font-size:14px;margin:10px 0 4px"><b>A model answer.</b> Keeping partial work avoids waiting and throws nothing away, but the updates it averages are uneven. A fast satellite that took 20 steps moved its model much further than a slow one that took 4, so a plain average leans toward the fast satellites’ data. If the slow satellites hold data nobody else has, the model learns it less well (class D in this demo). That is objective inconsistency; FedProx’s proximal term or FedNova’s per-step averaging reduce it.</p>
-<p class="cap" style="margin:0">Check your version against it:</p>
-<div class="inl" style="flex-direction:column;align-items:flex-start">
-<label><input type="checkbox"> I said partial work avoids both waiting and wasted computing.</label>
-<label><input type="checkbox"> I said satellites with more steps pull the average toward their own data.</label>
-<label><input type="checkbox"> I named a fix: FedProx’s proximal term or FedNova’s normalized averaging.</label>
-</div>
-</div>
-</div>
-</section>
-<p class="go" data-lv="1"><button type="button" class="p" data-go="2" data-jump>Continue to Intermediate: Apply &amp; Analyze →</button></p>
-
-<section class="box sec nw" id="s3" data-lv="2">
-<h2>3 Train with mixed hardware</h2>
-<p class="cap" style="margin:0 0 8px">Each of the five rules trains the same satellites for 24 hours from an untrained model. Each round adds 15 minutes to send and collect. Each satellite holds 50 images of Module 3’s toy and uses η = 0.5 for each step. The switch decides whether a satellite’s data depends on its hardware. <b>On:</b> the fast satellites hold A and B, the medium hold C and the slow hold D. <b>Off:</b> every satellite holds a random mix of all four classes.</p>
-<div class="two">
-<div>
-<svg id="cv6" viewBox="0 0 360 200" role="img" aria-label="Test accuracy against hours for five ways of handling slow satellites"></svg>
-<div class="lg" id="cv6l"></div>
-</div>
-<div>
-<div class="sl v"><label for="T6">Deadline T</label><input id="T6" type="range" min="0.25" max="8" step="0.25" value="1"><output></output></div>
-<div class="sl v"><label for="r6">Slow tier’s speed (share of fast)</label><input id="r6" type="range" min="0.05" max="1" step="0.05" value="0.1"><output></output></div>
-<div class="sl v"><label for="m6">FedProx strength μ</label><input id="m6" type="range" min="0" max="2" step="0.1" value="0.1"><output></output></div>
-<div class="sl v"><label for="c6">Time to send and collect</label><input id="c6" type="range" min="0" max="1" step="0.05" value="0.25"><output></output></div>
-<div class="inl"><label><input type="checkbox" id="tied6" checked> Data depends on the hardware tier (class D only on the slow satellites)</label></div>
-<div class="ctl"><button type="button" id="nhp6">New hardware pattern</button></div>
-</div>
-</div>
-<p class="cap" style="margin:10px 0 2px"><b>Accuracy on each class</b> at the end of the run (same colors as the curves)</p>
-<svg id="cb6" style="max-width:520px" viewBox="0 0 360 190" role="img" aria-label="Accuracy on each class for the five rules"></svg>
-<div class="scroll" style="margin-top:10px"><table class="wrap" id="tb6"></table></div>
-<h3 class="sub">What each control does</h3>
-<ul>
-<li><b>Deadline T:</b> how long a round may last, for every rule except wait for all. In that time a satellite does as many steps as fit, up to E = 20. A longer T lets the slow satellites finish more steps, but fewer rounds fit into the 24 hours. With <b>Deadline, drop</b>, any satellite that has not reached E steps by T is dropped.</li>
-<li><b>Slow tier’s speed:</b> how fast the three slow satellites, S10 to S12, compute, as a share of the fast tier’s 40 steps an hour; the medium tier always does about 20. At 0.1 a slow satellite does about 4 steps an hour, so a full update takes it about 5 hours. This sets how many steps the slow satellites fit inside T, and how long a wait-for-all round lasts, because that round ends only when the slowest satellite has done its E steps.</li>
-<li><b>FedProx strength μ:</b> used only by FedProx. It sets how strongly each satellite’s training is pulled back toward the model it received. At μ = 0 FedProx is the same as plain partial work.</li>
-<li><b>Time to send and collect:</b> added to every round on top of the computing, for sending the model up and collecting the updates. A longer time means fewer rounds in the 24 hours for every rule.</li>
-<li><b>Data depends on the hardware tier:</b> on, the fast satellites hold A and B, the medium C and the slow D, so a rule that loses the slow satellites’ work loses class D. Off, every satellite holds a random mix of all four classes, so whose work is kept matters much less.</li>
-<li><b>New hardware pattern:</b> draws each satellite’s speed again, between 0.8 and 1.2 times its tier’s speed. This changes which medium and slow satellites finish within T.</li>
-</ul>
-<div class="lc" id="lcbox-m6run">
-<p><span class="lk">Try</span>Raise <b>Deadline T</b> until dropping keeps class D, then set it back to 1 and try <b>FedProx strength μ</b> at 0 and at 2. Turn off <b>Data depends on the hardware</b> to compare.</p>
-<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="v6"></span></p>
-<p><span class="lk">Takeaway</span>Speed is only half the story; what matters is whose data each rule keeps. Dropping is fast but loses the slow satellites’ classes, partial work keeps them but gives their small updates less pull, and FedNova rescales each update by the steps it took, so the slow satellites count fully again.</p>
-</div>
-
-<p class="cap"><b>Reading the results.</b> The deadline T is used by every rule except wait for all, and μ only by FedProx. <em>Stays ≥ 80% after</em> is the hour at which accuracy reaches 80% and never drops below it again. <em>Computing</em> is the share of satellite time spent training, and <em>thrown away</em> is the share of all local steps whose result was dropped. The best any rule can do on this toy is about 87%.</p>
-<p class="cap est" style="margin:6px 0 8px;font-style:italic">Not exact: simulated on the lesson’s simple model, shown to illustrate a trend.</p>
-<div class="dv"><b>Developer view</b> <span class="cap">Local training with the proximal term, the two ways of combining models, and the run.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def train(W0, data, steps, lr=LR, mu=0.0):
-    """`steps` passes of full-batch gradient descent on the cross-entropy loss. With mu &gt; 0 the loss also has
-    FedProx's proximal term mu/2 ||W - W0||^2, which pulls the weights back toward the model received."""
-    X, y = data
-    W = W0.clone().requires_grad_(True)
-    for _ in range(steps):
-        loss = F.cross_entropy(X @ W.T, y)
-        if mu:
-            loss = loss + mu / 2 * ((W - W0) ** 2).sum()
-        grad, = torch.autograd.grad(loss, W)
-        with torch.no_grad():
-            W -= lr * grad
-    return W.detach()
-
-def fed_avg(r):
-    """FedAvg: the n_k / n average of the models that are included."""
-    m = sum(r["n"][k] for k in r["include"])
-    return sum(r["n"][k] / m * r["models"][k] for k in r["include"])
-
-def fed_nova(r):
-    """FedNova: average each satellite's change per local step, then scale by tau_eff = the n_k / n average of the steps."""
-    m = sum(r["n"][k] for k in r["include"])
-    teff = sum(r["n"][k] / m * r["steps"][k] for k in r["include"])
-    return r["W"] + teff * sum(r["n"][k] / m * (r["models"][k] - r["W"]) / r["steps"][k] for k in r["include"])
-
-def run_rounds(rule="wait", T=1.0, E=20, mu=0.1, rho=0.1, comm=0.25, tied=True, hp=1, H=24):
-    """Train round after round until the clock passes H hours. Every round costs `comm` hours to send the model
-    and collect the updates, on top of the computing. rule: a key of RULES, or your own function, which gets
-    {W, models, steps, include, n, E, speeds, tier, round, memory} and returns the new global model."""
-    d = make_data(tied)
-    sp = make_speeds(rho, hp)
-    use_mu, drop, agg = (True, False, rule) if callable(rule) else RULES[rule]
-    nk = [len(y) for _, y in d["clients"]]
-    W, t, rounds, work, thrown, busy, avail, memory, log = torch.zeros(C, 3), 0.0, 0, 0, 0, 0.0, 0.0, {}, []
-    pts = [(0.0, accuracy(W, d["test"]))]
-    while True:
-        length, steps = round_steps("wait" if rule == "wait" else "deadline", sp, E, T)
-        tend = t + length + comm
-        if tend &gt; H or rounds &gt;= 2000:
-            break
-        models, include = [None] * K, []
-        for k in range(K):
-            work, busy, avail = work + steps[k], busy + steps[k] / sp[k], avail + length
-            if steps[k] &lt; 1:
-                continue
-            if drop and steps[k] &lt; E:                      # the work is done, then thrown away
-                thrown += steps[k]
-                continue
-            models[k] = train(W, d["clients"][k], steps[k], mu=mu if use_mu else 0.0)
-            include.append(k)
-        if include:
-            W = agg({"W": W.clone(), "models": models, "steps": list(steps), "include": list(include), "n": list(nk), "E": E,
-                     "speeds": list(sp), "tier": [tier(k) for k in range(K)], "round": rounds, "memory": memory}).clone()
-        rounds, t = rounds + 1, tend
-        pts.append((t, accuracy(W, d["test"])))
-        log.append({"len": length, "steps": steps, "include": include})
-    return {"pts": pts, "W": W, "test": d["test"], "rounds": rounds, "log": log, "speeds": sp,
-            "thrown_share": thrown / work if work else 0, "busy_share": busy / avail if avail else 0}
-
-def hours_to_stay(res, thr):
-    """Hours until test accuracy reaches thr and stays there to the end of the run (None if it never settles)."""
-    t = None
-    for x, a in res["pts"]:
-        if a &gt;= thr:
-            t = x if t is None else t
-        else:
-            t = None
-    return t</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-run-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-run-state"></pre></details><details><summary>Complete PyTorch file for this module: save it as module6_pytorch.py and run it</summary><pre>"""Module 6 (resource heterogeneity) in PyTorch: the same satellites, the same ways of handling slow
+<div class="devbar"><label><input type="checkbox" id="dev"> Developer view</label><span class="cap" style="margin:0">Shows PyTorch code that gives the same results as each visualization, and the live values.</span></div>
+<div class="dv"><b>Developer view</b> <span class="cap">The whole module as one PyTorch file. Running it prints the same numbers as the visualizations on this page.</span><details><summary>Complete PyTorch file for this module: save it as module6_pytorch.py and run it</summary><pre>"""Module 6 (resource heterogeneity) in PyTorch: the same satellites, the same ways of handling slow
 satellites and the same results as the visualizations on the Module 6 page.
 
 Run it with:  python module6_pytorch.py
@@ -544,7 +290,7 @@ def make_speeds(rho, hp):
     return [base[tier(k)] * (0.8 + 0.4 * r()) for k in range(K)]
 
 
-# --- model and training (the toy of Modules 3 to 5) ---
+# --- model and training (the classifier of Modules 3 to 5) ---
 def accuracy(W, data):
     X, y = data
     return (torch.argmax(X @ W.T, dim=1) == y).double().mean().item()
@@ -723,6 +469,261 @@ if __name__ == "__main__":
     r = run_design(dict(T=1.0, E=20, mu=0.1, rho=0.1, comm=0.25, tied=True, hours=24), tier_shares)
     print("Studio, tier shares: final", pct(r["final_median"]), "| classes", [pct(c) for c in r["class_medians"]])
 </pre></details></div>
+<section class="box sec obj" data-lv="1">
+<h2>Beginner goals</h2>
+<p class="cap" style="margin:0">The three levels follow Bloom’s Taxonomy. Read sections 1 and 2 and “More steps, more pull”, then do the short activities at the end of this level.</p>
+<ul>
+<li><span class="bl">Remember</span><b>Define</b> local step, straggler, deadline, objective inconsistency, proximal term and normalized averaging, and <b>identify</b> why satellites compute at different speeds.</li>
+<li><span class="bl">Understand</span><b>Explain</b> what waiting, dropping and keeping partial work each cost, and why averaging uneven work favors the satellites that took more steps.</li>
+</ul>
+</section>
+<section class="box sec obj" data-lv="2">
+<h2>Intermediate goals</h2>
+<p class="cap" style="margin:0">Use the preconfigured training demo and the tug of war in sections 3 and 4. Each guided experiment asks for a prediction first, then takes the median over five hardware patterns.</p>
+<ul>
+<li><span class="bl">Apply</span><b>Calculate</b> how many steps a slow satellite finishes before a deadline and what FedNova makes of two uneven updates, and <b>predict</b> what the deadline, μ and the slowest speed change before you <b>use</b> the demo to test it.</li>
+<li><span class="bl">Analyze</span><b>Break down</b> a loss of accuracy into its causes: who was dropped, who took fewer steps, and what data they hold.</li>
+</ul>
+</section>
+<section class="box sec obj" data-lv="3">
+<h2>Advanced goals</h2>
+<p class="cap" style="margin:0">Read what else helps and the limits of this demo, then design your own round. The studio takes the median over five hardware patterns and judges every run against waiting for all.</p>
+<ul>
+<li><span class="bl">Create</span><b>Design</b> a deadline, a proximal strength and a way of combining uneven work, and <b>write</b> your own aggregation rule in code.</li>
+<li><span class="bl">Evaluate</span><b>Compare</b> your designs on accuracy, balance across classes, hours to 80%, time spent computing and work thrown away, then <b>justify</b> one with evidence.</li>
+</ul>
+</section>
+
+<nav class="nav" id="nav" aria-label="Module sections"></nav>
+
+<section class="box sec" id="s1" data-lv="1">
+<h2>1 Why satellites compute at different speeds</h2>
+<p class="cap" style="margin:0 0 8px">Federated learning on phones already has to live with a fleet whose devices differ in hardware, software, connectivity, performance and the state they have stored (Kairouz et al., 2021). Satellites add their own reasons. Although the computing power of satellites has improved, it remains limited compared with a ground station, which allows only lightweight neural networks on board (Zhao et al., 2026, the OSGS paper, which models a satellite’s computer with an NVIDIA Jetson AGX Orin and a 5 W power limit).</p>
+<div class="loop l3">
+<div><b>Different hardware</b>Satellites carry different processors. The Age-Aware paper (Wang et al., 2026) describes each satellite’s computing by its CPU frequency and, in its simulation, draws those frequencies between 1 and 3 GHz.</div>
+<div><b>Speed costs energy</b>In the same paper, a job of C cycles at frequency f takes C / f seconds and uses C·f²·ν joules. Running twice as fast halves the time but uses four times the energy per cycle.</div>
+<div><b>Energy comes from sunlight</b>Satellites charge their batteries from solar panels only while in sunlight, and the same battery powers the radio links. Computing gets what is left, and a battery must not be drained below a safe level (the Age-Aware paper’s depth-of-discharge limit).</div>
+</div>
+<div class="f">local step:   one pass of gradient descent over the satellite's own images
+speed s_k:    local steps satellite k can do per hour
+E:            the local steps a full update needs (20 here, as in Modules 3 to 5)
+time for E:   E / s_k hours</div>
+<p class="key"><b>In this module.</b> The same 12 satellites and four-class problem as Modules 4 and 5, now in three hardware tiers: 6 <b>fast</b> satellites (40 steps an hour, so 30 minutes for E = 20), 3 <b>medium</b> (20 an hour, 1 hour) and 3 <b>slow</b> (10% of the fast speed by default: 4 steps an hour, 5 hours). Each satellite’s speed is its tier’s value times a random factor between 0.8 and 1.2, drawn by the <em>hardware pattern</em>. To isolate computing, every satellite can reach the server when its work is done, and each round adds 15 minutes to send the model and collect the updates. Modules 4 and 5 covered the contact windows.</p>
+<p class="cap">A satellite that has not finished when the others have is a <b>straggler</b>. The question of this module is what the server should do about it.</p>
+</section>
+
+<section class="box sec" id="s2" data-lv="1">
+<h2>2 Three ways to handle a straggler</h2>
+<div class="loop l3">
+<div><b>Wait for all</b>Every satellite does all E steps and the server waits for the last one. The average is the same as in Module 3, but a round lasts as long as the slowest satellite needs, and the fast satellites sit idle in the meantime.</div>
+<div><b>Deadline, drop</b>The server closes the round T hours after it starts and drops every satellite that has not finished its E local steps. In this module a step is one pass over a satellite’s 50 images, so E steps are also E epochs. Dropping is not part of FedAvg itself, but the FedProx paper calls it common practice and ran FedAvg this way in its experiments: devices given fewer than E epochs of work in a round were dropped when the round’s clock ran out (Li et al., 2020). Kairouz et al. describe dropping stragglers once enough devices have reported. Rounds are short, but work already done is thrown away, with the energy it cost.</div>
+<div><b>Deadline, partial work</b>The server closes at T and every satellite hands in whatever it finished: E steps for the fast ones, fewer for the slow ones. FedProx calls this tolerating partial work: instead of dropping the slower devices, the server aggregates the partial solutions they send (Li et al., 2020). Rounds are short and no work is wasted, but the updates are uneven: a fast satellite hands in 20 steps of training and a slow one only a few, and averaging them as they are lets the fast satellites pull the model further. The next box, <em>More steps, more pull</em>, shows why that matters.</div>
+</div>
+<div class="ctl" id="gbtn" role="group" aria-label="Rule for a round"><button type="button" data-r="wait">Wait for all</button><button type="button" data-r="drop" class="p">Deadline, drop</button><button type="button" data-r="partial">Deadline, partial work</button></div>
+<svg id="gantt" style="max-width:760px" viewBox="0 0 560 340" role="img" aria-label="One round: how long each satellite computes, and who is dropped or hands in partial work"></svg>
+<div class="lg" id="gl"></div>
+<div class="stats" id="gst" style="margin-top:8px"></div>
+<div class="lc" id="lcbox-m6g">
+<p><span class="lk">Try</span>Click <b>Wait for all</b>, <b>Deadline, drop</b> and <b>Deadline, partial work</b> in turn and compare the bars, the red crosses and the numbers above.</p>
+<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="lc-m6g"></span></p>
+<p><span class="lk">Takeaway</span>Mixed hardware forces a choice. Waiting wastes the fast satellites’ time, dropping wastes the slow satellites’ work and loses whatever data only they hold, and partial work keeps everyone but makes the updates uneven.</p>
+</div>
+
+<p class="cap"><b>Reading the figure.</b> Each row is one satellite, colored by the class it holds when the data is tied to the hardware: the fast satellites hold A or B, the medium hold C and the slow hold D, as the orbit groups did in Modules 4 and 5. The dashed outline is the time all E = 20 steps would take; the filled bar is the computing actually done this round. Gray after a bar is waiting. A red cross is work that was done and then thrown away. The dashed line is the end of the round, and the blue band after it is the 15 minutes to send and collect. The Intermediate level lets you change the deadline and the slow tier’s speed.</p>
+<div class="dv"><b>Developer view</b> <span class="cap">The hardware pattern and how many steps each satellite finishes in one round.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def make_speeds(rho, hp):
+    """Hardware pattern hp: each satellite's local steps per hour is its tier's speed times 0.8 to 1.2.
+    The slow tier runs at rho times the fast tier's speed."""
+    r = rng(hp * 7717)
+    base = [FAST, MID, FAST * rho]
+    return [base[tier(k)] * (0.8 + 0.4 * r()) for k in range(K)]
+
+def round_steps(rule, speeds, E, T):
+    """How many local steps each satellite finishes. "wait": the round lasts until the slowest has done E steps.
+    Any other rule: the round lasts T hours and a satellite does what fits, at most E."""
+    length = max(E / s for s in speeds) if rule == "wait" else T
+    return length, [min(E, math.floor(s * length + 1e-9)) for s in speeds]</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-round-state"></pre></details></div>
+</section>
+
+<section class="box sec" id="s2b" data-lv="1">
+<h2>More steps, more pull</h2>
+<p class="cap" style="margin:0 0 8px">Keeping partial work has a hidden cost. Picture two satellites tugging one shared number. Satellite S1’s data is best served by −1 and S2’s by +1, so the best shared value is the middle, 0. Each round both start from the shared value and walk toward their own target, one small step at a time. S1 manages 2 steps per round and S2 manages 20. Plain averaging (FedAvg) then settles where the two walks balance, and that is far from 0: S2 walked further each round, so it pulls harder.</p>
+<svg id="rope1" style="max-width:760px" viewBox="0 0 560 118" role="img" aria-label="Two satellites pulling a shared value; FedAvg settles near S2, which takes more steps"></svg>
+<p class="cap">This is <b>objective inconsistency</b> (Wang et al., 2020): with uneven numbers of local steps, FedAvg and many related methods converge to the best point of a different, mismatched objective, which weights each satellite by how many steps it took, and “the convergence point of FedAvg can be arbitrarily away” from the true one. This module compares plain FedAvg with two fixes, FedProx and FedNova. The rest of this box explains all three with the same symbols.</p>
+<h3 class="sub">The symbols</h3>
+<div class="scroll"><table class="wrap">
+<tr><th>Symbol</th><th>What it is</th><th>In this module</th></tr>
+<tr><td>W</td><td>The global model the server sends out at the start of a round</td><td>The 12 numbers of the four-class classifier</td></tr>
+<tr><td>w<sub>k</sub></td><td>Satellite k’s model when it hands in its work</td><td>One for every satellite included</td></tr>
+<tr><td>τ<sub>k</sub> (tau)</td><td>The local steps satellite k finished this round</td><td>20 for a fast satellite; 3 or 4 for a slow one with a 1-hour deadline</td></tr>
+<tr><td>Δ<sub>k</sub> = w<sub>k</sub> − W</td><td>Satellite k’s change: how far, and in which direction, its training moved the model</td><td>Usually larger after more steps</td></tr>
+<tr><td>Δ<sub>k</sub>/τ<sub>k</sub></td><td>Its change per step: how far one of its steps moved the model, on average</td><td></td></tr>
+<tr><td>n<sub>k</sub> and n</td><td>The images satellite k holds, and the total over the satellites included</td><td>50 each, so n = 600 when all 12 are included</td></tr>
+<tr><td>p<sub>k</sub> = n<sub>k</sub>/n</td><td>Satellite k’s share of the data: its weight in the average</td><td>1/12 each when all 12 are included</td></tr>
+<tr><td>L<sub>k</sub>(w)</td><td>Satellite k’s loss: how wrong a model w is on k’s own images</td><td></td></tr>
+<tr><td>η (eta)</td><td>The size of each local step</td><td>0.5 for the satellites’ training</td></tr>
+<tr><td>μ (mu)</td><td>FedProx’s strength: how hard training is pulled back toward W</td><td>0.1 by default; 0 turns it off</td></tr>
+<tr><td>τ<sub>eff</sub></td><td>FedNova’s effective number of steps: how many average steps the global model moves</td><td>About 15 with a 1-hour deadline</td></tr>
+</table></div>
+<h3 class="sub">FedAvg: average the models</h3>
+<p class="eqn">W<sub>new</sub> = Σ<sub>k</sub> p<sub>k</sub>·w<sub>k</sub> = W + Σ<sub>k</sub> p<sub>k</sub>·Δ<sub>k</sub><small>both sums run over the satellites included this round</small></p>
+<p class="cap">The new global model is the data-weighted average of the models handed in, which is the same as the old model plus the data-weighted average change. Nothing in the formula looks at τ<sub>k</sub>, and with uneven work that is the problem. Each local step moves a satellite further toward what its own images prefer, so a satellite that took more steps usually hands in a larger change. Writing each change as its steps times its change per step, Δ<sub>k</sub> = τ<sub>k</sub>·(Δ<sub>k</sub>/τ<sub>k</sub>), shows what FedAvg does with uneven work:</p>
+<p class="eqn">W<sub>new</sub> = W + Σ<sub>k</sub> p<sub>k</sub>·τ<sub>k</sub>·(Δ<sub>k</sub>/τ<sub>k</sub>)<small>each satellite’s change per step counts by its data share times its steps</small></p>
+<p class="cap"><b>An example.</b> Two satellites hold the same number of images, so p<sub>k</sub> = 1/2 for each. One takes 16 steps and moves a weight by +0.64, about +0.04 per step. The other takes 4 steps and moves it by −0.2, about −0.05 per step. Their steps are about the same size, yet FedAvg moves the weight by (0.64 − 0.2)/2 = +0.22, in the first satellite’s direction, because it took four times as many steps.</p>
+<h3 class="sub">FedProx: keep each satellite near the model it received</h3>
+<p class="cap">FedProx changes the training on each satellite and keeps FedAvg’s average on the server (Li et al., 2020). Each satellite minimizes its own loss plus a penalty for moving away from W:</p>
+<p class="eqn">minimize L<sub>k</sub>(w) + μ/2·‖w − W‖²<small>‖w − W‖² is the squared distance between w and W: the sum of the squared differences of their numbers</small></p>
+<p class="cap">Here w is the satellite’s model as it trains, and μ ≥ 0 sets how strong the penalty is. Each local step follows the gradient of both parts, w ← w − η·(∇L<sub>k</sub>(w) + μ·(w − W)). The first part moves w toward what the satellite’s images prefer. The second pulls it back toward W, and harder the further w has gone. It works like a leash: a satellite can only get so far from W before the pull back balances the pull of its own data, however many steps it takes. So a fast satellite’s extra steps add less, and its change comes out closer in size to a slow satellite’s. With μ = 0 there is no leash and FedProx is plain partial work. A larger μ shortens the leash: it evens things out more, but every satellite moves less, so each round moves the model less (Wang et al., 2020).</p>
+<p class="cap"><b>Partial work, measured.</b> FedProx accepts whatever a satellite finished, and its theory measures how much that is with a number γ between 0 and 1. Write h<sub>k</sub>(w) = L<sub>k</sub>(w) + μ/2·‖w − W‖² for the satellite’s local problem. Its result w is <em>γ-inexact</em> if</p>
+<p class="eqn">‖∇h<sub>k</sub>(w)‖ ≤ γ·‖∇h<sub>k</sub>(W)‖<small>how steep the local problem still is where the satellite stopped, compared with how steep it was at the start</small></p>
+<p class="cap">γ = 0 means the satellite solved its local problem exactly, a smaller γ means more of the work was done, and γ = 1 allows no progress at all. A slow satellite that stops after a few steps usually has a larger γ than a fast one that ran all 20. Letting γ differ from satellite to satellite and from round to round is how FedProx’s theory covers stragglers. FedAvg is the special case with μ = 0, plain gradient steps and the same amount of work on every client (Li et al., 2020).</p>
+<h3 class="sub">FedNova: average the change per step</h3>
+<p class="cap">FedNova leaves the training alone and changes the server’s average (Wang et al., 2020). Each satellite reports its τ<sub>k</sub> along with its model, and the server works in three steps:</p>
+<ol class="cap" style="margin:4px 0 0;padding-left:20px">
+<li>It turns each change into a change per step, Δ<sub>k</sub>/τ<sub>k</sub>.</li>
+<li>It averages those with the data shares alone, d = Σ<sub>k</sub> p<sub>k</sub>·(Δ<sub>k</sub>/τ<sub>k</sub>), so every satellite’s step counts by its share of the data, whatever its number of steps. d is the move of one typical step.</li>
+<li>It moves the global model τ<sub>eff</sub> of these typical steps: W<sub>new</sub> = W + τ<sub>eff</sub>·d.</li>
+</ol>
+<p class="eqn">W<sub>new</sub> = W + τ<sub>eff</sub>·Σ<sub>k</sub> p<sub>k</sub>·(Δ<sub>k</sub>/τ<sub>k</sub>), &nbsp; τ<sub>eff</sub> = Σ<sub>k</sub> p<sub>k</sub>·τ<sub>k</sub></p>
+<p class="cap"><b>What τ<sub>eff</sub> does.</b> The typical step d sets the direction, and τ<sub>eff</sub> sets how far the global model moves along it in one round. FedNova uses the data-weighted average of the steps the satellites took, about 15 here with a 1-hour deadline. In the FedAvg formula above the weights p<sub>k</sub>·τ<sub>k</sub> add up to that same number, so FedNova moves the model about as far each round as FedAvg would. Only the direction changes, because a fast and a slow satellite now count the same per step. A smaller τ<sub>eff</sub> would move the model less each round and a larger one further, always in the same direction.</p>
+<p class="cap"><b>The example again.</b> The changes per step are +0.04 and −0.05, so their average is d = −0.005, and τ<sub>eff</sub> = (16 + 4)/2 = 10. FedNova moves the weight by 10 × (−0.005) = −0.05 instead of FedAvg’s +0.22. Neither satellite outweighs the other, because each counts by its typical step.</p>
+<h3 class="sub">The three side by side</h3>
+<div class="scroll"><table class="wrap">
+<tr><th></th><th>FedAvg</th><th>FedProx</th><th>FedNova</th></tr>
+<tr><td>What it changes</td><td>Nothing: it is the baseline</td><td>The training on each satellite</td><td>The server’s average</td></tr>
+<tr><td>New global model</td><td>W + Σ<sub>k</sub> p<sub>k</sub>·Δ<sub>k</sub></td><td>The same FedAvg average, of models trained with the penalty μ/2·‖w − W‖²</td><td>W + τ<sub>eff</sub>·Σ<sub>k</sub> p<sub>k</sub>·(Δ<sub>k</sub>/τ<sub>k</sub>)</td></tr>
+<tr><td>A satellite’s change per step counts by</td><td>p<sub>k</sub>·τ<sub>k</sub></td><td>p<sub>k</sub>·τ<sub>k</sub>, but the leash keeps the changes closer in size</td><td>p<sub>k</sub> alone</td></tr>
+<tr><td>Setting to choose</td><td>None</td><td>μ</td><td>None: τ<sub>eff</sub> is set from the τ<sub>k</sub></td></tr>
+<tr><td>What it costs</td><td>The tilt toward the satellites that took more steps</td><td>Each round moves the model less as μ grows</td><td>Each satellite must also report its τ<sub>k</sub></td></tr>
+</table></div>
+</section>
+
+<section class="box sec nw" id="bact" data-lv="1">
+<h2>Recall and explain: check the Beginner level</h2>
+<p class="cap" style="margin:0">Four short activities on sections 1 and 2. Nothing is graded or saved.</p>
+<div class="act"><h3><span class="bl">Remember</span>Match each term to its meaning</h3><div id="bmatch"></div></div>
+<div class="act"><h3><span class="bl">Understand</span>Which way of handling stragglers does each statement describe?</h3><div id="border"></div></div>
+<div class="act"><h3><span class="bl">Remember</span>Why is computing on a satellite limited? Pick the reason each fact shows</h3><div id="bclass"></div></div>
+<div class="act"><h3><span class="bl">Understand</span>Explain it in your own words</h3><label for="bown" style="font-size:14px">A classmate asks: “If keeping partial work wastes nothing, why isn’t it simply the best choice?” Write two or three sentences, then compare.</label>
+<textarea id="bown" placeholder="Type your explanation here"></textarea>
+<div class="ctl"><button type="button" id="bshow">Compare with a model answer</button></div>
+<div id="bmodel" hidden>
+<p style="font-size:14px;margin:10px 0 4px"><b>A model answer.</b> Keeping partial work avoids waiting and throws nothing away, but the updates it averages are uneven. A fast satellite that took 20 steps moved its model much further than a slow one that took 4, so a plain average leans toward the fast satellites’ data. If the slow satellites hold data nobody else has, the model learns it less well (class D in this demo). That is objective inconsistency; FedProx’s proximal term or FedNova’s per-step averaging reduce it.</p>
+<p class="cap" style="margin:0">Check your version against it:</p>
+<div class="inl" style="flex-direction:column;align-items:flex-start">
+<label><input type="checkbox"> I said partial work avoids both waiting and wasted computing.</label>
+<label><input type="checkbox"> I said satellites with more steps pull the average toward their own data.</label>
+<label><input type="checkbox"> I named a fix: FedProx’s proximal term or FedNova’s normalized averaging.</label>
+</div>
+</div>
+</div>
+</section>
+<p class="go" data-lv="1"><button type="button" class="p" data-go="2" data-jump>Continue to Intermediate: Apply &amp; Analyze →</button></p>
+
+<section class="box sec nw" id="s3" data-lv="2">
+<h2>3 Train with mixed hardware</h2>
+<p class="cap" style="margin:0 0 8px">Each of the five rules trains the same satellites for 24 hours from an untrained model. Each round adds 15 minutes to send and collect. Each satellite holds 50 images of Module 3’s classification problem and uses η = 0.5 for each step. The switch decides whether a satellite’s data depends on its hardware. <b>On:</b> the fast satellites hold A and B, the medium hold C and the slow hold D. <b>Off:</b> every satellite holds a random mix of all four classes.</p>
+<div class="two">
+<div>
+<svg id="cv6" viewBox="0 0 360 200" role="img" aria-label="Test accuracy against hours for five ways of handling slow satellites"></svg>
+<div class="lg" id="cv6l"></div>
+</div>
+<div>
+<div class="sl v"><label for="T6">Deadline T</label><input id="T6" type="range" min="0.25" max="8" step="0.25" value="1"><output></output></div>
+<div class="sl v"><label for="r6">Slow tier’s speed (share of fast)</label><input id="r6" type="range" min="0.05" max="1" step="0.05" value="0.1"><output></output></div>
+<div class="sl v"><label for="m6">FedProx strength μ</label><input id="m6" type="range" min="0" max="2" step="0.1" value="0.1"><output></output></div>
+<div class="sl v"><label for="c6">Time to send and collect</label><input id="c6" type="range" min="0" max="1" step="0.05" value="0.25"><output></output></div>
+<div class="inl"><label><input type="checkbox" id="tied6" checked> Data depends on the hardware tier (class D only on the slow satellites)</label></div>
+<div class="ctl"><button type="button" id="nhp6">New hardware pattern</button></div>
+</div>
+</div>
+<p class="cap" style="margin:10px 0 2px"><b>Accuracy on each class</b> at the end of the run (same colors as the curves)</p>
+<svg id="cb6" style="max-width:520px" viewBox="0 0 360 190" role="img" aria-label="Accuracy on each class for the five rules"></svg>
+<div class="scroll" style="margin-top:10px"><table class="wrap" id="tb6"></table></div>
+<h3 class="sub">What each control does</h3>
+<ul>
+<li><b>Deadline T:</b> how long a round may last, for every rule except wait for all. In that time a satellite does as many steps as fit, up to E = 20. A longer T lets the slow satellites finish more steps, but fewer rounds fit into the 24 hours. With <b>Deadline, drop</b>, any satellite that has not reached E steps by T is dropped.</li>
+<li><b>Slow tier’s speed:</b> how fast the three slow satellites, S10 to S12, compute, as a share of the fast tier’s 40 steps an hour; the medium tier always does about 20. At 0.1 a slow satellite does about 4 steps an hour, so a full update takes it about 5 hours. This sets how many steps the slow satellites fit inside T, and how long a wait-for-all round lasts, because that round ends only when the slowest satellite has done its E steps.</li>
+<li><b>FedProx strength μ:</b> used only by FedProx. It sets how strongly each satellite’s training is pulled back toward the model it received. At μ = 0 FedProx is the same as plain partial work.</li>
+<li><b>Time to send and collect:</b> added to every round on top of the computing, for sending the model up and collecting the updates. A longer time means fewer rounds in the 24 hours for every rule.</li>
+<li><b>Data depends on the hardware tier:</b> on, the fast satellites hold A and B, the medium C and the slow D, so a rule that loses the slow satellites’ work loses class D. Off, every satellite holds a random mix of all four classes, so whose work is kept matters much less.</li>
+<li><b>New hardware pattern:</b> draws each satellite’s speed again, between 0.8 and 1.2 times its tier’s speed. This changes which medium and slow satellites finish within T.</li>
+</ul>
+<div class="lc" id="lcbox-m6run">
+<p><span class="lk">Try</span>Raise <b>Deadline T</b> until dropping keeps class D, then set it back to 1 and try <b>FedProx strength μ</b> at 0 and at 2. Turn off <b>Data depends on the hardware</b> to compare.</p>
+<p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="v6"></span></p>
+<p><span class="lk">Takeaway</span>Speed is only half the story; what matters is whose data each rule keeps. Dropping is fast but loses the slow satellites’ classes, partial work keeps them but gives their small updates less pull, and FedNova rescales each update by the steps it took, so the slow satellites count fully again.</p>
+</div>
+
+<p class="cap"><b>Reading the results.</b> The deadline T is used by every rule except wait for all, and μ only by FedProx. <em>Stays ≥ 80% after</em> is the hour at which accuracy reaches 80% and never drops below it again. <em>Computing</em> is the share of satellite time spent training, and <em>thrown away</em> is the share of all local steps whose result was dropped. The best any rule can do on this problem is about 87%.</p>
+<p class="cap est" style="margin:6px 0 8px;font-style:italic">Not exact: simulated on the lesson’s simple model, shown to illustrate a trend.</p>
+<div class="dv"><b>Developer view</b> <span class="cap">Local training with the proximal term, the two ways of combining models, and the run.</span><details open><summary>PyTorch equivalent (gives the same results as this page)</summary><pre>def train(W0, data, steps, lr=LR, mu=0.0):
+    """`steps` passes of full-batch gradient descent on the cross-entropy loss. With mu &gt; 0 the loss also has
+    FedProx's proximal term mu/2 ||W - W0||^2, which pulls the weights back toward the model received."""
+    X, y = data
+    W = W0.clone().requires_grad_(True)
+    for _ in range(steps):
+        loss = F.cross_entropy(X @ W.T, y)
+        if mu:
+            loss = loss + mu / 2 * ((W - W0) ** 2).sum()
+        grad, = torch.autograd.grad(loss, W)
+        with torch.no_grad():
+            W -= lr * grad
+    return W.detach()
+
+def fed_avg(r):
+    """FedAvg: the n_k / n average of the models that are included."""
+    m = sum(r["n"][k] for k in r["include"])
+    return sum(r["n"][k] / m * r["models"][k] for k in r["include"])
+
+def fed_nova(r):
+    """FedNova: average each satellite's change per local step, then scale by tau_eff = the n_k / n average of the steps."""
+    m = sum(r["n"][k] for k in r["include"])
+    teff = sum(r["n"][k] / m * r["steps"][k] for k in r["include"])
+    return r["W"] + teff * sum(r["n"][k] / m * (r["models"][k] - r["W"]) / r["steps"][k] for k in r["include"])
+
+def run_rounds(rule="wait", T=1.0, E=20, mu=0.1, rho=0.1, comm=0.25, tied=True, hp=1, H=24):
+    """Train round after round until the clock passes H hours. Every round costs `comm` hours to send the model
+    and collect the updates, on top of the computing. rule: a key of RULES, or your own function, which gets
+    {W, models, steps, include, n, E, speeds, tier, round, memory} and returns the new global model."""
+    d = make_data(tied)
+    sp = make_speeds(rho, hp)
+    use_mu, drop, agg = (True, False, rule) if callable(rule) else RULES[rule]
+    nk = [len(y) for _, y in d["clients"]]
+    W, t, rounds, work, thrown, busy, avail, memory, log = torch.zeros(C, 3), 0.0, 0, 0, 0, 0.0, 0.0, {}, []
+    pts = [(0.0, accuracy(W, d["test"]))]
+    while True:
+        length, steps = round_steps("wait" if rule == "wait" else "deadline", sp, E, T)
+        tend = t + length + comm
+        if tend &gt; H or rounds &gt;= 2000:
+            break
+        models, include = [None] * K, []
+        for k in range(K):
+            work, busy, avail = work + steps[k], busy + steps[k] / sp[k], avail + length
+            if steps[k] &lt; 1:
+                continue
+            if drop and steps[k] &lt; E:                      # the work is done, then thrown away
+                thrown += steps[k]
+                continue
+            models[k] = train(W, d["clients"][k], steps[k], mu=mu if use_mu else 0.0)
+            include.append(k)
+        if include:
+            W = agg({"W": W.clone(), "models": models, "steps": list(steps), "include": list(include), "n": list(nk), "E": E,
+                     "speeds": list(sp), "tier": [tier(k) for k in range(K)], "round": rounds, "memory": memory}).clone()
+        rounds, t = rounds + 1, tend
+        pts.append((t, accuracy(W, d["test"])))
+        log.append({"len": length, "steps": steps, "include": include})
+    return {"pts": pts, "W": W, "test": d["test"], "rounds": rounds, "log": log, "speeds": sp,
+            "thrown_share": thrown / work if work else 0, "busy_share": busy / avail if avail else 0}
+
+def hours_to_stay(res, thr):
+    """Hours until test accuracy reaches thr and stays there to the end of the run (None if it never settles)."""
+    t = None
+    for x, a in res["pts"]:
+        if a &gt;= thr:
+            t = x if t is None else t
+        else:
+            t = None
+    return t</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-run-state"></pre></details></div>
 </section>
 
 <section class="box sec nw" id="s4" data-lv="2">
@@ -742,7 +743,7 @@ if __name__ == "__main__":
 <div class="lc" id="lcbox-m6tug">
 <p><span class="lk">Try</span>Make the two step counts equal, then far apart, and compare where FedAvg, FedProx and FedNova settle with 0, the best shared value. Then raise <b>FedProx strength μ</b>. Only FedProx uses μ, so only its marker moves, creeping toward 0, while FedAvg and FedNova stay where they are.</p>
 <p class="lc-live" aria-live="polite"><span class="lk">What you’re seeing</span><span class="lc-now" id="tugv"></span></p>
-<p><span class="lk">Takeaway</span>With plain averaging, the satellite that takes more steps pulls harder, so the shared model drifts toward its data. FedProx shortens the long pull, and FedNova divides each update by its number of steps, so both satellites pull equally.</p>
+<p><span class="lk">Takeaway</span>With plain averaging, the satellite that takes more steps pulls harder, so the shared model drifts toward its data. FedProx shortens the long pull, and FedNova divides each update by its number of steps, so both satellites pull about equally as long as the steps are small.</p>
 </div>
 
 <p class="cap"><b>Things to try.</b> Give both satellites the same number of steps: every rule settles at 0. Make η smaller: FedAvg’s tilt stays but FedNova moves to almost exactly 0, because its correction assumes small steps; with larger η it over-corrects toward the satellite with fewer steps. Raise μ: FedProx creeps toward 0, but each round moves less, so it needs many more rounds.</p>
@@ -766,7 +767,7 @@ if __name__ == "__main__":
         x["prox"] = (local(x["prox"], 0, mu) + local(x["prox"], 1, mu)) / 2
         b1, b2, teff = local(x["nova"], 0, 0), local(x["nova"], 1, 0), (tau1 + tau2) / 2
         x["nova"] = x["nova"] + teff * ((b1 - x["nova"]) / tau1 + (b2 - x["nova"]) / tau2) / 2
-    return x</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-tug-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-tug-state"></pre></details></div>
+    return x</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-tug-state"></pre></details></div>
 </section>
 
 <section class="box sec" id="s5" data-lv="2">
@@ -778,7 +779,7 @@ if __name__ == "__main__":
 <div style="grid-column:1/-1"><b>Partial work is fast and tilted</b>Keeping partial work settles at 80% after about 1.25 hours, about 4 hours sooner than waiting, with nothing thrown away. But it is the tug of war of “More steps, more pull” at full size. The slow satellites take about 4 steps against the fast ones’ 20, so they hand in smaller changes. In the first round of hardware pattern 1, the fast satellites’ changes average about 2.1 against about 1.4 for the slow ones, measured as the length of the change in the model’s 12 numbers. FedAvg weights the models only by their data, so the larger changes pull the shared model further toward the fast satellites’ classes. Class D, which only the slow satellites hold, ends near 72% while B and C reach about 92%.</div>
 <div style="grid-column:1/-1"><b>The fixes even it out, each in its own way</b>FedProx with μ = 0.1 lifts class D to about 78%, and with μ = 1 all four classes end within about 2 points of each other (85 to 87%). The leash is why. Its pull back toward W grows with distance, and the fast satellites go further, so it shortens their changes more than the slow ones’. In the first round of hardware pattern 1, μ = 0.1 cuts the fast satellites’ average change from about 2.1 to 1.5 but the slow ones’ only from 1.4 to 1.3, and at μ = 1 both come out at about 0.72, so every satellite pulls about equally. FedProx stays as fast as partial work, above 80% from the first round. FedNova lifts class D to about 96% but over-corrects: class B drops to about 80%. Its division by τ<sub>k</sub> assumes that every step moves the model about the same distance, and here they do not. A satellite’s first steps are large and its later ones small, as its model nears what its own images prefer. A slow satellite only takes the large early steps, so in that first round its change per step is about 0.43 against about 0.11 for a fast satellite. Counting every change per step equally then gives each slow satellite about four times the pull of a fast one. The over-correction is strongest at the start: after the first round of pattern 1, class D is at 99%, class B at 49% and the overall accuracy at 72%. In every pattern FedNova stays above 80% only after about 3.75 hours, three rounds.</div>
 </div>
-<p class="cap"><b>The effect depends on the data.</b> With the switch off, every satellite holds every class, so all five rules end near 86%: dropping or under-weighting the slow satellites loses nothing they alone could teach. Waiting is then pure delay. The same holds beyond this toy: with IID data FedAvg tolerates dropped stragglers, and adding their partial work changes little (Li et al., 2020). With non-IID data the fixes pay off in larger studies too: in highly heterogeneous settings FedProx improved absolute test accuracy by 22% on average over FedAvg, which drops the stragglers (Li et al., 2020), and FedNova’s paper reports 6 to 9% higher test accuracy than FedAvg on a non-IID version of CIFAR-10 (Wang et al., 2020).</p>
+<p class="cap"><b>The effect depends on the data.</b> With the switch off, every satellite holds every class, so all five rules end near 86%: dropping or under-weighting the slow satellites loses nothing they alone could teach. Waiting is then pure delay. The same holds beyond this simulation: with IID data FedAvg tolerates dropped stragglers, and adding their partial work changes little (Li et al., 2020). With non-IID data the fixes pay off in larger studies too: in highly heterogeneous settings FedProx improved absolute test accuracy by 22% on average over FedAvg, which drops the stragglers (Li et al., 2020), and FedNova’s paper reports 6 to 9% higher test accuracy than FedAvg on a non-IID version of CIFAR-10 (Wang et al., 2020).</p>
 </section>
 
 <section class="box sec nw" id="lab" data-lv="2">
@@ -829,7 +830,7 @@ EXPERIMENTS = {
     "slow": [("wait", dict(rho=r)) for r in (0.05, 0.1, 0.5)],
 
 def experiment(key):
-    return [over_patterns(rule, **setting) for rule, setting in EXPERIMENTS[key]]</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-lab-code"></pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab-state"></pre></details></div>
+    return [over_patterns(rule, **setting) for rule, setting in EXPERIMENTS[key]]</pre></details><details><summary>Live values (they update as you interact)</summary><pre id="dv-lab-state"></pre></details></div>
 </section>
 <p class="go" data-lv="2"><button type="button" class="p" data-go="3" data-jump>Continue to Advanced: Evaluate &amp; Create →</button></p>
 
@@ -837,11 +838,11 @@ def experiment(key):
 <h2>6 What else helps</h2>
 <div class="loop l2">
 <div><b>Give each satellite the work it can do</b>The server can send training settings along with the model every round, such as how many local epochs to run, and each satellite trains that long. The settings can change from round to round: very large numbers of local epochs can make training stall or even diverge, so lowering the local work in later rounds can help, much as a learning rate is lowered (McMahan et al., 2017). The same channel lets a server ask slow satellites for fewer steps, or a satellite can set its own amount of work from the round’s deadline and its own limits (Li et al., 2020). Either way it is partial work chosen in advance, so it still needs one of the fixes against the tilt.</div>
-<div><b>Ask more satellites than you need</b>Over-provisioning: invite more clients than needed and accept the first ones to report, rejecting stragglers (Bonawitz et al., described by Kairouz et al.). It is Module 4’s “first n” rule, with the same risk: the same slow satellites are left out every time.</div>
+<div><b>Ask more satellites than you need</b>Over-provisioning: invite more clients than needed and accept the first ones to report, rejecting stragglers (Bonawitz et al., as described by Kairouz et al., 2021). It is Module 4’s “first n” rule, with the same risk: the same slow satellites are left out every time.</div>
 <div><b>Stop waiting altogether</b>Kairouz et al. describe fixing the number of local steps and letting clients update the model asynchronously, so a slow satellite never holds up the others. Its updates then arrive stale, which is Module 5.</div>
 <div><b>Count the energy, not only the time</b>Dropping wastes the energy a straggler already spent, and Matthiesen et al. point out the same waste when a satellite’s update is ignored. Since speed costs energy (C·f²·ν in the Age-Aware model), doing the same work at a lower frequency over a longer time uses less energy, so a longer deadline can be the cheaper one.</div>
 <div><b>Give slow satellites a smaller job</b>When a satellite cannot train the whole model, it can train part of it and leave the rest to the ground or to another satellite. Split federated learning does this, which is Module 8. Or it can train a slimmer copy of the model: each client trains a subnetwork with fewer channels, sized to its hardware, and the server averages every weight over the clients that hold it, so one full model still comes out (HeteroFL; Diao et al., 2021). Training a random smaller part of the model each round also cuts a client’s computation and the update it sends back (Federated Dropout; Caldas et al., 2018).</div>
-<div><b>Choose how far FedNova moves</b>τ<sub>eff</sub> works like a step size for the server: it scales how far each round moves along the typical step d and leaves the direction alone. FedNova’s choice, the n<sub>k</sub>/n average of the steps (about 15 here), moves the model as far as FedAvg would (Wang et al., 2020). Other values trade speed for caution. In the studio with μ = 0 and the other defaults, changing the τ<sub>eff</sub> line of the FedNova example gives these medians over hardware patterns 1 to 5. With τ<sub>eff</sub> = 1 each round moves one typical step, and accuracy never stays above 80% within the 24 hours (76.8% at the end). With 5 it stays above 80% after 10 hours, with FedNova’s own choice after 3.75 hours, and with 20, the most steps any satellite takes, after 2.5 hours. On this easy toy moving further only helps, but like any step size, one that is too large can overshoot on a harder problem.</div>
+<div><b>Choose how far FedNova moves</b>τ<sub>eff</sub> works like a step size for the server: it scales how far each round moves along the typical step d and leaves the direction alone. FedNova’s choice, the n<sub>k</sub>/n average of the steps (about 15 here), moves the model as far as FedAvg would (Wang et al., 2020). Other values trade speed for caution. In the studio with μ = 0 and the other defaults, changing the τ<sub>eff</sub> line of the FedNova example gives these medians over hardware patterns 1 to 5. With τ<sub>eff</sub> = 1 each round moves one typical step, and accuracy never stays above 80% within the 24 hours (76.8% at the end). With 5 it stays above 80% after 10 hours, with FedNova’s own choice after 3.75 hours, and with 20, the most steps any satellite takes, after 2.5 hours. On this easy problem moving further only helps, but like any step size, one that is too large can overshoot on a harder problem.</div>
 </div>
 <h3 class="sub">What the theory says</h3>
 <p class="cap"><b>Where uneven work leads.</b> “More steps, more pull” showed that FedAvg counts each satellite’s change per step by p<sub>k</sub>·τ<sub>k</sub>, with p<sub>k</sub> = n<sub>k</sub>/n its data share and τ<sub>k</sub> its local steps. That has a precise consequence. With uneven steps and a small step size, FedAvg converges to a stationary point of the surrogate objective Σ<sub>k</sub> q<sub>k</sub>·L<sub>k</sub>(w), with weights q<sub>k</sub> = p<sub>k</sub>τ<sub>k</sub> / Σ<sub>j</sub> p<sub>j</sub>τ<sub>j</sub>, instead of the true objective Σ<sub>k</sub> p<sub>k</sub>·L<sub>k</sub>(w). FedProx moves the q<sub>k</sub> toward the p<sub>k</sub> as α = ημ grows, but it also shrinks τ<sub>eff</sub>, so the mismatch falls while each round moves less. At α = 1 the mismatch is gone, but every update is worth a single step. In the demo of section 3 η = 0.5, so α = 1 is μ = 2, the top of its slider. FedNova sets q<sub>k</sub> = p<sub>k</sub> directly, which removes the mismatch without that slowdown. Its normalization also works on top of FedProx’s proximal steps: on non-IID CIFAR-10 the combination reached about 10% higher test accuracy than FedProx (Wang et al., 2020; Wang et al., 2021).</p>
@@ -851,7 +852,7 @@ def experiment(key):
 <section class="box sec" id="s7" data-lv="3">
 <h2>7 What this demo can and cannot tell you</h2>
 <ul class="cap" style="margin:4px 0 0;padding-left:20px">
-<li>The model is the 12-number classifier of Module 3 on a four-class toy, and every local step uses all 50 images. A deep network trained with mini-batches reacts to uneven work less predictably, and FedNova’s correction is derived for small steps.</li>
+<li>The model is the 12-number classifier of Module 3 on a four-class problem, and every local step uses all 50 images. A deep network trained with mini-batches reacts to uneven work less predictably, and FedNova’s correction is derived for small steps.</li>
 <li>Speeds are fixed per satellite. Real speeds change with temperature, battery charge, sunlight and other jobs, and a satellite may skip a round to save energy.</li>
 <li>Every satellite can reach the server when its work is done; contact windows (Module 4) and stale updates (Module 5) are left out to isolate computing.</li>
 <li>Sending and collecting take the same 15 minutes every round, whatever the model size (Module 2 covers links).</li>
@@ -893,7 +894,7 @@ def experiment(key):
 </div>
 <div class="scroll" style="margin-top:10px"><table class="wrap" id="sttbl"></table></div>
 <p style="font-size:14px;margin:10px 0 0" id="stbest" role="status"></p>
-<p class="cap est" style="margin:6px 0 0;font-style:italic">Not exact: medians over 5 random hardware patterns on a toy problem. The chart shows pattern 1.</p>
+<p class="cap est" style="margin:6px 0 0;font-style:italic">Not exact: medians over 5 random hardware patterns on a simplified problem. The chart shows pattern 1.</p>
 <div class="act"><h3><span class="bl">Evaluate</span>Justify your choice</h3>
 <p class="cap" style="margin:0">Pick the design you would recommend and defend it. Nothing is saved; use the button to collect your table and reasoning as text you can copy.</p>
 <label for="stW1" style="font-size:14px;display:block;margin-top:8px"><b>Claim.</b> Which design would you choose for this goal?</label><textarea id="stW1"></textarea>
@@ -934,7 +935,7 @@ def tier_shares(r):
     satellites, so that a tier's weight does not depend on how many steps its satellites managed."""
     count = [sum(1 for k in r["include"] if r["tier"][k] == g) for g in range(3)]
     tiers = sum(1 for c in count if c)
-    return sum(1 / tiers / count[r["tier"][k]] * r["models"][k] for k in r["include"])</pre></details><details><summary>JavaScript that runs on this page</summary><pre id="dv-st-code"></pre></details><details><summary>Rule used by the latest run</summary><pre id="dv-st-rule"></pre></details><details><summary>Live values of the latest run</summary><pre id="dv-st-state"></pre></details></div>
+    return sum(1 / tiers / count[r["tier"][k]] * r["models"][k] for k in r["include"])</pre></details><details><summary>Rule used by the latest run</summary><pre id="dv-st-rule"></pre></details><details><summary>Live values of the latest run</summary><pre id="dv-st-state"></pre></details></div>
 </section>
 
 <section class="box sec" id="keypoints">
@@ -955,7 +956,7 @@ def tier_shares(r):
 <div class="q2">
 <div><b>1.</b> <span class="bl">Remember</span>What is a straggler?</div>
 <button type="button" data-m="Not quite. A straggler is about time, not data, although the two can go together.">A satellite whose data is unusual</button>
-<button type="button" data-m="Right. Stragglers may be dropped from a round once enough clients have reported (Kairouz et al.).">A satellite that has not finished its work when the others have</button>
+<button type="button" data-m="Right. Stragglers may be dropped from a round once enough clients have reported (Kairouz et al., 2021).">A satellite that has not finished its work when the others have</button>
 <button type="button" data-m="Not quite. That is Module 4’s problem; a straggler can be in contact and still computing.">A satellite that is out of contact</button>
 <p class="fb" role="status" style="min-height:44px;margin:10px 0 0;font-size:14px"></p>
 </div>
@@ -1188,7 +1189,7 @@ function dot(col) { return '<span class="dot" style="background:' + cv(col) + '"
 
 /* ---------- developer view ---------- */
 function srcOf() { return Array.prototype.map.call(arguments, function (f) { return f.toString(); }).join('\n\n'); }
-function show(id, obj) { var e = $(id); if (e) e.textContent = typeof obj === 'string' ? obj : JSON.stringify(r3all(obj), null, 2); }
+function show(id, obj) { var e = $(id); if (e) { e.__raw = typeof obj === 'string' ? null : obj; e.textContent = typeof obj === 'string' ? obj : JSON.stringify(r3all(obj), null, 2); } }
 function initDev(code) {                                   // code: { key: [functions shown for that panel] }
   var k; for (k in code) show('dv-' + k + '-code', srcOf.apply(null, code[k]));
   $('dev').onchange = function () { document.body.classList.toggle('dev', this.checked); };
@@ -1663,7 +1664,7 @@ function m6Beginner() {
   var h = 'Reread sections 1 and 2 and the tug of war.';
   quizSel('bmatch', [
     { q: '<b>Local step</b>', opts: DEFS, a: 0, why: 'E = 20 local steps is a full round of work here.', hint: h },
-    { q: '<b>Straggler</b>', opts: DEFS, a: 1, why: 'Stragglers may be dropped from a round for speed (Kairouz et al.).', hint: h },
+    { q: '<b>Straggler</b>', opts: DEFS, a: 1, why: 'Stragglers may be dropped from a round for speed (Kairouz et al., 2021).', hint: h },
     { q: '<b>Deadline T</b>', opts: DEFS, a: 2, why: 'A satellite does as many steps as fit, up to E.', hint: h },
     { q: '<b>Objective inconsistency</b>', opts: DEFS, a: 3, why: 'The name comes from Wang et al., 2020.', hint: h },
     { q: '<b>Proximal term</b> (FedProx)', opts: DEFS, a: 4, why: 'It limits how far uneven local work can pull.', hint: h },
@@ -1794,13 +1795,13 @@ function m6Studio() {
   [['stT', 'stTo', function (x) { return x + ' h'; }], ['stE', 'stEo', function (x) { return x; }], ['stM', 'stMo', function (x) { return x; }], ['stR', 'stRo', function (x) { return Math.round(x * 100) + '%'; }],
    ['stC', 'stCo', function (x) { return Math.round(x * 60) + ' min'; }], ['stY', 'stYo', function (x) { return x + ' h'; }]]
     .forEach(function (a) { $(a[0]).oninput = function () { $(a[1]).textContent = a[2](+this.value); }; });
-  var bi = 'Built-in rule: see RULES and runRounds in the JavaScript above. ';
+  var bi = 'Built-in rule: see RULES and run_rounds in the PyTorch file at the top of the page. ';
   initStudio({
     read: m6Read, baseline: M6BASE, baseName: 'Baseline (wait for all)', baseRule: 'wait',
     run: function (d, rule) { return m6RunDesign(d, rule.key === 'custom' ? rule.fn : rule.key); },
-    rules: { wait: { fn: 'wait', src: bi + '"wait": each round lasts until every satellite has done E steps, then fedAvg.' },
-             drop: { fn: 'drop', src: bi + '"drop": a round lasts T hours, satellites that have not done E steps are left out, then fedAvg.' },
-             partial: { fn: 'partial', src: bi + '"partial": a round lasts T hours, every satellite counts with the steps it did, then fedAvg.\n\n' + fedAvg.toString() },
+    rules: { wait: { fn: 'wait', src: bi + '"wait": each round lasts until every satellite has done E steps, then FedAvg.' },
+             drop: { fn: 'drop', src: bi + '"drop": a round lasts T hours, satellites that have not done E steps are left out, then FedAvg.' },
+             partial: { fn: 'partial', src: bi + '"partial": a round lasts T hours, every satellite counts with the steps it did, then FedAvg.\n\n' + fedAvg.toString() },
              prox: { fn: 'prox', src: bi + '"prox": as partial, with the proximal term mu in train().\n\n' + train.toString() },
              nova: { fn: 'nova', src: bi + '"nova": as partial, then normalized averaging.\n\n' + fedNova.toString() } },
     codeArgs: ['r'], examples: M6EX, diff: m6Diff,
@@ -1843,7 +1844,8 @@ initM6();
 
 (function(){
 function el(i){return document.getElementById(i)}
-function J(i){var e=el(i);if(!e)return null;try{return JSON.parse(e.textContent)}catch(x){return null}}
+function RAW(o){if(typeof o==='number')return isFinite(o)?o:String(o);if(Array.isArray(o)||(o&&o.buffer))return Array.prototype.map.call(o,RAW);if(o&&typeof o==='object'){var out={},k;for(k in o)out[k]=RAW(o[k]);return out}return o}
+function J(i){var e=el(i);if(!e)return null;if(e.__raw){try{return JSON.parse(JSON.stringify(RAW(e.__raw)))}catch(x){}}try{return JSON.parse(e.textContent)}catch(x){return null}}
 function LC(out,watch,fn){var o=el(out);if(!o)return;var last=null,pend=false;
 function run(){pend=false;var h=null;try{h=fn()}catch(x){h=null}if(h!=null&&h!==last){last=h;o.innerHTML=h}}
 function sch(){if(!pend){pend=true;setTimeout(run,0)}}
